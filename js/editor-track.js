@@ -1,6 +1,6 @@
 // Strecken-Editor (E1 + E2): Draufsicht, Punkte, Straßenbreite, Objekte, Start und Richtung
 import { computeTerrain, WATER_Y, isLake, heightColor } from './terrain.js';
-import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, H_MIN, H_MAX, LANDS, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
+import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, H_MIN, H_MAX, LANDS, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, findCrossing, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
 import { portalPairs, PORTAL_COLORS, ICE_R, MUD_R, SPIN_R, TRAMP_R, PORTAL_R } from './features.js';
 import { openShare, closeShare, shareOpen } from './share.js';
 import { loadTracks, getTrack, upsertTrack, deleteTrack, newId, encodeTrack, decodeTrack, setLastTrackId } from './storage.js';
@@ -80,7 +80,9 @@ export function initEditor(callbacks) {
   $('ed-undo').addEventListener('click', doUndo);
   $('ed-rev').addEventListener('click', () => {
     pushUndo();
+    const nb = track.ctrl.length, br = track.ctrl.map(p => p[5] ? 1 : 0); // Brücke gehört zum Abschnitt k→k+1
     track.ctrl = [track.ctrl[0], ...track.ctrl.slice(1).reverse()];
+    track.ctrl.forEach((p, i) => { const orig = i === 0 ? 0 : nb - i, prev = (orig - 1 + nb) % nb; p[5] = br[prev]; });
     sel = -1; save(); rebuild(); msg('Fahrtrichtung umgedreht.');
   });
   $('ed-laps').addEventListener('change', e => { pushUndo(); track.laps = +e.target.value; save(); });
@@ -89,6 +91,8 @@ export function initEditor(callbacks) {
   $('pt-h').addEventListener('keydown', () => pushUndo());
   $('pt-h').addEventListener('input', e => { if (sel < 0) return; track.ctrl[sel][3] = +e.target.value; save(); rebuild(); });
   $('pt-bank').addEventListener('change', e => { if (sel < 0) return; pushUndo(); track.ctrl[sel][4] = e.target.checked ? 1 : 0; save(); rebuild(); });
+  $('pt-bridge').addEventListener('change', e => { if (sel < 0) return; pushUndo(); track.ctrl[sel][5] = e.target.checked ? 1 : 0; save(); rebuild(); });
+  $('ed-mkbridge').addEventListener('click', autoBridge);
   $('ed-forest').addEventListener('change', e => { pushUndo(); track.forest = e.target.checked; save(); draw(); });
   $('ed-test').addEventListener('click', () => cb.test(clone(track)));
   $('ed-back').addEventListener('click', () => cb.back());
@@ -254,10 +258,31 @@ function rebuild() {
   const len = trackLength(path), ov = overlaps(path);
   const cnt = t => track.objects.filter(o => o.t === t).length;
   $('ed-info').textContent = `Länge: ${Math.round(len)} m · ${track.ctrl.length} Punkte · ${cnt('boost')} Boost · ${cnt('item')} Item-Boxen · ${track.objects.length} Objekte`;
-  $('ed-warn').textContent = ov ? 'Achtung: Die Strecke überschneidet sich auf gleicher Höhe – für eine Brücke einen Teil mindestens 5 m höher legen.' : '';
+  $('ed-warn').textContent = ov ? 'Achtung: Die Strecke kreuzt sich auf gleicher Höhe.' : '';
+  $('ed-mkbridge').hidden = !ov;
   updatePanel();
   updateTerrain();
   draw();
+}
+
+// Kreuzung auf gleicher Höhe: den höheren Abschnitt anheben und als Brücke markieren
+function autoBridge() {
+  pushUndo();
+  const n = track.ctrl.length;
+  for (let tries = 0; tries < 4; tries++) {
+    const p = buildPath(track.ctrl), c = findCrossing(p);
+    if (!c) break;
+    const [i, j] = c, up = p[i][3] > p[j][3] ? i : j, low = up === i ? j : i;
+    const k = Math.floor(up / SEG), k2 = (k + 1) % n, hh = Math.min(H_MAX, Math.max(Math.round(p[low][3]) + 6, track.ctrl[k][3] || 0));
+    track.ctrl[k][3] = Math.max(track.ctrl[k][3] || 0, hh); track.ctrl[k2][3] = Math.max(track.ctrl[k2][3] || 0, hh);
+    track.ctrl[k][5] = 1;
+    const loc = up % SEG; // Kreuzung nahe am Abschnittsende: Nachbarabschnitt gehört mit zur Brücke
+    if (loc > SEG * .6) track.ctrl[k2][5] = 1;
+    if (loc < SEG * .4) track.ctrl[(k - 1 + n) % n][5] = 1;
+    sel = k;
+  }
+  save(); rebuild();
+  msg(findCrossing(path) ? 'Brücke gebaut – an einer Stelle ist es noch zu eng, bitte Höhe prüfen.' : 'Brücke gebaut.');
 }
 
 function updatePanel() {
@@ -271,6 +296,7 @@ function updatePanel() {
   $('pt-h').value = track.ctrl[sel][3] || 0;
   $('pt-hv').textContent = (track.ctrl[sel][3] || 0) + ' m';
   $('pt-bank').checked = !!track.ctrl[sel][4];
+  $('pt-bridge').checked = !!track.ctrl[sel][5];
 }
 
 // Höhenkarte für die Draufsicht (grob, schnell)
@@ -515,6 +541,23 @@ function drawObj(o, hot) {
   if (hot) { ctx.beginPath(); ctx.arc(x, y, Math.max(10, r) + 3, 0, Math.PI * 2); ctx.strokeStyle = mode === 'erase' ? '#ff4f4f' : '#fff'; ctx.lineWidth = 2; ctx.stroke(); }
 }
 
+// Brücken auf der Karte: helle Brüstung an beiden Seiten
+function drawBridges() {
+  const n = path.length;
+  ctx.lineCap = 'butt';
+  for (const [lw, col] of [[Math.max(4, scale * 1.4), '#3a2f25'], [Math.max(2, scale * .7), '#f4efe2']]) {
+    ctx.lineWidth = lw; ctx.strokeStyle = col;
+    for (let i = 0; i < n; i++) {
+      if (!path[i][5]) continue;
+      const a = path[i], b = path[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, lx = (b[1] - a[1]) / l, lz = -(b[0] - a[0]) / l;
+      for (const s of [1, -1]) {
+        const oa = s * (a[2] / 2 + 1), ob = s * (b[2] / 2 + 1);
+        ctx.beginPath(); ctx.moveTo((a[0] + lx * oa + HALF) * scale, (a[1] + lz * oa + HALF) * scale); ctx.lineTo((b[0] + lx * ob + HALF) * scale, (b[1] + lz * ob + HALF) * scale); ctx.stroke();
+      }
+    }
+  }
+}
+
 function draw() {
   if (!ctx || !track) return;
   const w = cv.clientWidth, h = cv.clientHeight;
@@ -523,6 +566,7 @@ function draw() {
   ctx.save(); ctx.translate(offX, offY);
   if (hmCanvas) { ctx.imageSmoothingEnabled = true; ctx.drawImage(hmCanvas, 0, 0, WORLD * scale, WORLD * scale); }
   drawTrack(ctx, path, scale, false, Math.random, !hmCanvas, path.some(p => Math.abs(p[3]) > .5) ? heightColor : null);
+  drawBridges();
   ctx.lineWidth = 3; ctx.strokeStyle = '#e23b2e'; ctx.strokeRect(0, 0, WORLD * scale, WORLD * scale);
   ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)';
   ctx.strokeRect((HALF - LIMIT) * scale, (HALF - LIMIT) * scale, LIMIT * 2 * scale, LIMIT * 2 * scale);

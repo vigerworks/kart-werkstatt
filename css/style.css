@@ -303,3 +303,4 @@ html.touch #count{font-size:80px}
   .rbox{padding:14px 18px}.rbox h2{font-size:30px}#res-total{font-size:36px}
   #aw-trophy svg{width:90px;height:90px}.awbox h2{font-size:28px}
 }
+#ed-mkbridge{pointer-events:auto;min-height:30px;padding:3px 12px;font-size:14px;background:#ffd23a;color:#222}

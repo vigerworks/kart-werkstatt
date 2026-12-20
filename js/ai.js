@@ -6,8 +6,8 @@ import { calcStats, physics, normalizeKart, normalizeDriver, randomKart, randomD
 export const AI_NAMES = ['Bruno', 'Lotte', 'Ziggy', 'Mira', 'Kalle', 'Pina', 'Rudi', 'Smilla', 'Otto', 'Fenja'];
 export const DIFF = {
   easy:   { l: 'Leicht', skill: .84, corner: .55, wobble: .5,  rubber: .10 },
-  normal: { l: 'Mittel', skill: .96, corner: .45, wobble: .25, rubber: .07 },
-  hard:   { l: 'Schwer', skill: 1.05, corner: .35, wobble: .08, rubber: .05 },
+  normal: { l: 'Mittel', skill: .93, corner: .47, wobble: .28, rubber: .055, wait: .9 },
+  hard:   { l: 'Schwer', skill: 1.01, corner: .38, wobble: .12, rubber: .04, wait: .6 },
 };
 const SECTORS = 8;
 const angDiff = (a, b) => ((a - b + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
@@ -60,7 +60,7 @@ export function makeOpponents(sc, p, count, difficulty, seed = Math.random, pres
       x: g.x, z: g.z, y: g.y, vy: 0, vyG: 0, gy: g.y, h: g.h, speed: 0, vx: 0, vz: 0, pi: g.pi,
       lane: (k % 2 ? 1 : -1) * .6, laneT: 1 + seed() * 3, laneTarget: 0, boost: 0, grounded: true, flight: false, rampVy: 0,
       visYaw: 0, pitch: 0, wheelRot: 0, laps: 0, nextCp: 0, finishT: null, wob: seed() * 10,
-      item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, holdT: 0, coins: 0, portalCd: 0,
+      item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, holdT: 0, itemWait: diff.wait || 0, coins: 0, portalCd: 0,
     });
   }
   ais.forEach(a => place(a));
@@ -129,13 +129,14 @@ export function updateOpponents(dt, env) {
     a.vx += (fx * a.speed - a.vx) * k; a.vz += (fz * a.speed - a.vz) * k;
     const nx = a.x + a.vx * dt, nz = a.z + a.vz * dt;
     const step = Math.hypot(a.vx, a.vz) * dt;
-    if (env.groundAt(nx, nz, a.y + .5).y > a.y + .45 + step * .75) { a.speed *= .3; a.vx *= -.3; a.vz *= -.3; } else { a.x = nx; a.z = nz; }
+    const gN = env.groundAt(nx, nz, a.y + .5);
+    if (gN.r && gN.y > a.y + .45 + step * .75) { a.speed *= .3; a.vx *= -.3; a.vz *= -.3; } else { a.x = nx; a.z = nz; }
     const lim = 148; a.x = Math.max(-lim, Math.min(lim, a.x)); a.z = Math.max(-lim, Math.min(lim, a.z));
     const gr = env.groundAt(a.x, a.z, a.y + .5);
     a.gy = gr.y;
     if (a.grounded) {
       const pred = a.y + a.vyG * dt - 14 * dt * dt;
-      if (gr.y >= pred - .05) { a.vyG = Math.max(-30, Math.min(25, (gr.y - a.y) / Math.max(dt, .001))); a.y = gr.y; }
+      if (gr.y >= pred - .05) { a.vyG = gr.y - a.y > .3 ? 0 : Math.max(-30, Math.min(25, (gr.y - a.y) / Math.max(dt, .001))); a.y = gr.y; }
       else { a.grounded = false; a.vy = a.vyG; a.flight = a.vy > 3; if (a.flight) a.vy += 1.5; }
       // Steigung wirkt aufs Tempo
       a.speed -= Math.max(-1, Math.min(1, a.vyG / Math.max(4, a.speed))) * 11 * dt;

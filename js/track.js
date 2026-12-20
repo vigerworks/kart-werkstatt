@@ -43,7 +43,7 @@ export function buildPath(ctrl) {
       const t = j / SEG, t2 = t * t, t3 = t2 * t, sm = 3 * t2 - 2 * t3;
       const f = c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3);
       const h = 0.5 * (2 * H[1] + (-H[0] + H[2]) * t + (2 * H[0] - 5 * H[1] + 4 * H[2] - H[3]) * t2 + (-H[0] + 3 * H[1] - 3 * H[2] + H[3]) * t3);
-      out.push([f(0), f(1), w1 + (w2 - w1) * sm, h, b1 + (b2 - b1) * sm]);
+      out.push([f(0), f(1), w1 + (w2 - w1) * sm, h, b1 + (b2 - b1) * sm, p1[5] ? 1 : 0]);
     }
   }
   // Steilkurven: Neigungswinkel aus der Krümmung (nach innen geneigt), nur wo eingeschaltet
@@ -173,6 +173,17 @@ export function overlaps(path) {
   return false;
 }
 
+// Erste Stelle, an der sich die Strecke auf gleicher Höhe kreuzt: [i, j] (Proben-Indizes) oder null
+export function findCrossing(path) {
+  const n = path.length, gap = 14;
+  for (let i = 0; i < n; i += 2) for (let j = i + gap; j < n; j += 2) {
+    if (n - j + i < gap) continue;
+    const dx = path[i][0] - path[j][0], dz = path[i][1] - path[j][1], lim = (path[i][2] + path[j][2]) / 2 * 0.95;
+    if (dx * dx + dz * dz < lim * lim && Math.abs(path[i][3] - path[j][3]) < BRIDGE_DH) return [i, j];
+  }
+  return null;
+}
+
 // Nächster Punkt der Mittellinie: Index, Abstand und Fahrtrichtung dort
 export function nearestOnPath(path, x, z) {
   let best = 0, bd = Infinity;
@@ -204,7 +215,7 @@ export function defaultObjects(ctrl) {
 
 // Ältere Strecken auf das aktuelle Format bringen
 export function normalizeTrack(t) {
-  t.ctrl = t.ctrl.map(p => [p[0], p[1], Math.max(W_MIN, Math.min(W_MAX, p[2] ?? ROAD_W)), Math.max(H_MIN, Math.min(H_MAX, Math.round(+p[3] || 0))), p[4] ? 1 : 0]);
+  t.ctrl = t.ctrl.map(p => [p[0], p[1], Math.max(W_MIN, Math.min(W_MAX, p[2] ?? ROAD_W)), Math.max(H_MIN, Math.min(H_MAX, Math.round(+p[3] || 0))), p[4] ? 1 : 0, p[5] ? 1 : 0]);
   if (!LANDS[t.land]) t.land = 'flat';
   if (!Array.isArray(t.terra)) t.terra = [];
   t.terra = t.terra.filter(s => Array.isArray(s) && s.length >= 5 && s.every(isFinite)).slice(-600);

@@ -75,28 +75,39 @@ export function segInfo(path, i, x, z) {
   let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = Math.max(0, Math.min(1, t));
   const px = a[0] + dx * t, pz = a[1] + dz * t, l = Math.sqrt(l2);
   const o = ((x - px) * (dz / l) - (z - pz) * (dx / l)); // links positiv (Seitenvektor cos h, -sin h)
-  return { d: Math.hypot(x - px, z - pz), t, o, h: a[3] + (b[3] - a[3]) * t, w: a[2] + (b[2] - a[2]) * t, bank: a[4] + (b[4] - a[4]) * t };
+  return { d: Math.hypot(x - px, z - pz), t, o, h: a[3] + (b[3] - a[3]) * t, w: a[2] + (b[2] - a[2]) * t, bank: a[4] + (b[4] - a[4]) * t, br: a[5] || 0 };
 }
 
 // Höhengitter mit eingebetteter Straße (Böschung). N = Zellen pro Seite.
 export function computeTerrain(track, path, N = 128) {
   const noise = makeNoise(hashCtrl(track.ctrl) ^ 0x5bd1);
   const nat = naturalHeight(track, noise);
+  liftOverWater(path, nat);
   const sg = segmentGrid(path);
   const S = WORLD / N, data = new Float32Array((N + 1) * (N + 1));
   const BL = 16;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = -HALF + i * S, z = -HALF + j * S;
-    let h = nat(x, z), bw = 0, bh = 0;
+    let h = nat(x, z), bw = 0, bh = 0, cw = 0, ch = 0;
+    const nh = h;
     for (const k of sg.get(x, z)) {
       const s = segInfo(path, k, x, z), core = s.w / 2 + 3.2;
       const w = s.d <= core ? 1 : s.d >= core + BL ? 0 : 1 - smooth((s.d - core) / BL);
       if (w <= 0) continue;
+      // Brücke: Gelände bleibt und wird nur unter der Fahrbahn freigehalten; flache Brückenenden normal einbetten
+      const f = s.br ? Math.max(0, Math.min(1, (s.h - nh - 1.5) / 2.5)) : 0;
+      if (f > 0) {
+        const cap = s.h - 3.6, wc = w * f;
+        if (wc > cw + 1e-4 || (Math.abs(wc - cw) < 1e-4 && cap < ch)) { cw = wc; ch = cap; }
+      }
+      if (f >= 1) continue;
+      const we = w * (1 - f);
       const oc = Math.max(-s.w / 2 - 1, Math.min(s.w / 2 + 1, s.o)); // Neigung bis zum Rand berücksichtigen
-      const rh = s.h - oc * Math.tan(s.bank) - .4;
-      if (w > bw + 1e-4 || (Math.abs(w - bw) < 1e-4 && rh < bh)) { bw = w; bh = rh; }
+      const rh = s.h - oc * Math.tan(s.bank) - .55;
+      if (we > bw + 1e-4 || (Math.abs(we - bw) < 1e-4 && rh < bh)) { bw = we; bh = rh; }
     }
     if (bw > 0) h = h + (bh - h) * bw;
+    if (cw > 0 && h > ch) h = h + (ch - h) * cw * (1 - bw);
     data[j * (N + 1) + i] = h;
   }
   const at = (x, z) => {
@@ -109,6 +120,24 @@ export function computeTerrain(track, path, N = 128) {
 }
 const smooth = t => t * t * (3 - 2 * t);
 
+// Straße nie unter Wasser: über Seen wird sie zum Damm angehoben, über tiefem Wasser automatisch zur Brücke.
+function liftOverWater(path, nat) {
+  const n = path.length, need = new Float32Array(n).fill(-1e9);
+  const deep = path.map(p => nat(p[0], p[1]) < WATER_Y - 1.4);
+  for (let i = 0; i < n; i++) if (deep[i]) for (let k = -3; k <= 3; k++) path[(i + k + n) % n][5] = 1;
+  for (let i = 0; i < n; i++) {
+    const p = path[i], q = path[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, lx = (q[1] - p[1]) / l, lz = -(q[0] - p[0]) / l;
+    let mn = Infinity;
+    for (const o of [-p[2] / 2 - 4, 0, p[2] / 2 + 4]) mn = Math.min(mn, nat(p[0] + lx * o, p[1] + lz * o));
+    if (mn < WATER_Y + .3) need[i] = WATER_Y + (p[5] ? 2.4 : 1.0);
+  }
+  const R = 18, lift = new Float32Array(n).fill(-1e9);
+  for (let i = 0; i < n; i++) if (need[i] > -1e8) for (let k = -R; k <= R; k++) {
+    const j = (i + k + n) % n; lift[j] = Math.max(lift[j], need[i] - smooth(Math.abs(k) / R) * 3);
+  }
+  for (let i = 0; i < n; i++) if (lift[i] > path[i][3]) path[i][3] = lift[i];
+}
+
 // Straßenoberfläche: Höhe an (x,z) – bei Brücken die Ebene, die zu yHint passt. null = nicht auf der Straße
 export function roadQuery(path, sg) {
   return (x, z, yHint = 1e9) => {
@@ -117,6 +146,7 @@ export function roadQuery(path, sg) {
       const s = segInfo(path, k, x, z);
       if (s.d > s.w / 2 + 1.0) continue;
       const y = s.h - s.o * Math.tan(s.bank);
+      if (yHint !== 1e9 && y > yHint + 1.2) continue; // Ebene weit über dem Kart (Brücke oben) zählt nicht
       // passende Ebene: möglichst nah unter dem Kart (etwas Toleranz nach oben)
       const score = yHint === 1e9 ? -y : (y <= yHint + 1.2 ? yHint - y : 1000 + y - yHint);
       if (score < bd) { bd = score; best = { y, s, k }; }

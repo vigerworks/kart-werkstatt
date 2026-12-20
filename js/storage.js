@@ -46,7 +46,7 @@ const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, 
 export function encodeTrack(t) {
   const o = {
     n: t.name,
-    c: t.ctrl.map(p => { const w = Math.round(p[2] ?? ROAD_W), h = Math.round(p[3] || 0), k = p[4] ? 1 : 0, a = [Math.round(p[0]), Math.round(p[1])]; if (w !== ROAD_W || h || k) a.push(w); if (h || k) a.push(h); if (k) a.push(1); return a; }),
+    c: t.ctrl.map(p => { const w = Math.round(p[2] ?? ROAD_W), h = Math.round(p[3] || 0), k = (p[4] ? 1 : 0) | (p[5] ? 2 : 0), a = [Math.round(p[0]), Math.round(p[1])]; if (w !== ROAD_W || h || k) a.push(w); if (h || k) a.push(h); if (k) a.push(k); return a; }),
     la: t.land, t: t.terra.map(s => s.map(v => Math.round(v * 10) / 10)),
     o: t.objects.map(b => { const a = [OBJ_TYPES.indexOf(b.t), Math.round(b.x * 10) / 10, Math.round(b.z * 10) / 10]; if (b.t === 'ramp') a.push(b.s); return a; }),
     f: t.forest ? 1 : 0,
@@ -65,7 +65,7 @@ export function decodeTrack(code) {
   if (!o || !Array.isArray(o.c) || o.c.length < 4) throw new Error('Der Code enthält keine gültige Strecke.');
   const ctrl = o.c.map(p => {
     if (!Array.isArray(p) || p.length < 2 || !isFinite(p[0]) || !isFinite(p[1])) throw new Error('Der Code enthält fehlerhafte Punkte.');
-    return [lim(p[0]), lim(p[1]), Math.max(W_MIN, Math.min(W_MAX, isFinite(p[2]) ? +p[2] : ROAD_W)), isFinite(p[3]) ? +p[3] : 0, p[4] ? 1 : 0];
+    return [lim(p[0]), lim(p[1]), Math.max(W_MIN, Math.min(W_MAX, isFinite(p[2]) ? +p[2] : ROAD_W)), isFinite(p[3]) ? +p[3] : 0, (+p[4] || 0) & 1 ? 1 : 0, (+p[4] || 0) & 2 ? 1 : 0];
   });
   const t = { name: String(o.n || 'Geteilte Strecke').slice(0, 40), ctrl };
   if (Array.isArray(o.o)) t.objects = o.o.filter(b => Array.isArray(b) && OBJ_TYPES[b[0]] && isFinite(b[1]) && isFinite(b[2])).slice(0, 400).map(b => ({ t: OBJ_TYPES[b[0]], x: lim(b[1]), z: lim(b[2]), s: +b[3] || 2 }));

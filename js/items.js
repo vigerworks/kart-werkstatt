@@ -188,6 +188,7 @@ export const hazards = () => objs;
 export function aiItem(a, dt, racers) {
   if (!a.item || a.roul > 0) { a.holdT = 0; return; }
   a.holdT = (a.holdT || 0) + dt;
+  if (a.holdT < (a.itemWait || 0)) return; // Mittel/Schwer: etwas zögerlicher
   const fx = Math.sin(a.h), fz = Math.cos(a.h);
   const near = (front, maxD, cone) => racers.some(o => {
     if (o === a) return false;

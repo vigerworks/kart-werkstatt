@@ -20,7 +20,7 @@ let P = physics(calcStats(normalizeKart({}), normalizeDriver({})));
 let renderer, scene, camera, container, kart, shadow, padTex;
 let active = false, started = false, onExit = null, lastRun = null, camMode = 0, helpOn = true;
 let TER = null, roadAt = () => null, grassTex = null;
-let mini = null, miniOn = true, miniT = 0, paused = false;
+let mini = null, miniOn = true, miniT = 0, paused = false, offT = 0;
 let trackGroup = null, onRoad = () => true, colliders = [], pads = [], items = [], cones = [], ramps = [], PATH = [], itemMat, rampTex, msgT = 0;
 const keys = {};
 const parts = [];
@@ -203,7 +203,8 @@ function loadTrack(track) {
   const wpos = [], { N: TN, S: TS } = TER;
   for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) {
     const x = -HALF + (i + .5) * TS, z = -HALF + (j + .5) * TS;
-    if (!isLake(TER, x, z) || roadAt(x, z)) continue;
+    if (!isLake(TER, x, z)) continue;
+    const rr = roadAt(x, z); if (rr && rr.y < WATER_Y + 1.5) continue;
     const x0 = x - TS * .5, x1 = x + TS * .5, z0 = z - TS * .5, z1 = z + TS * .5;
     wpos.push(x0, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z0, x1, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z1);
   }
@@ -447,6 +448,18 @@ function bumpKarts() {
   }
 }
 
+// Brüstung: Wer auf einer Brücke fährt, kann nicht seitlich herunterfallen (gleitet an der Kante entlang)
+function railBlock(x, z, nx, nz, y) {
+  const r = roadAt(x, z, y + .5);
+  if (!r || !(r.s.br || r.y - TER.at(x, z) > 2.2) || roadAt(nx, nz, y + .5)) return false;
+  if (groundAt(nx, nz, y + .5).y > y - 1.5) return false;
+  const a = PATH[r.k], b = PATH[(r.k + 1) % PATH.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+  const vp = K.vx * dx + K.vz * dz;
+  K.vx = dx * vp * .9; K.vz = dz * vp * .9; K.speed *= .92;
+  K.h += angDiff(Math.atan2(dx * Math.sign(vp || 1), dz * Math.sign(vp || 1)), K.h) * .25;
+  return true;
+}
+
 function respawn() {
   if (!canDrive()) return;
   const r = respawnPoint(K);
@@ -455,6 +468,7 @@ function respawn() {
 }
 
 function reset() {
+  offT = 0;
   const s = startPos || startInfo(PATH);
   Object.assign(K, { x: s.x, z: s.z, y: surf(s.x, s.z, (s.y ?? 0) + 2), vy: 0, vyG: 0, h: s.h, speed: 0, vx: 0, vz: 0, steer: 0,
     drifting: false, dDir: 0, charge: 0, boost: 0, visYaw: 0, grounded: true, hopWin: 0, wheelRot: 0, prevDrift: false,
@@ -532,7 +546,9 @@ function update(dt) {
   K.vx += (fx * K.speed - K.vx) * a; K.vz += (fz * K.speed - K.vz) * a;
   // Bewegung – eine zu hohe Rampenkante wirkt wie eine Wand
   const nx = K.x + K.vx * dt, nz = K.z + K.vz * dt, step = Math.hypot(K.vx, K.vz) * dt;
-  if (groundAt(nx, nz, K.y + .5).y > K.y + 0.45 + step * .75) { K.speed *= -0.25; K.vx *= -0.3; K.vz *= -0.3; }
+  const gN = groundAt(nx, nz, K.y + .5);
+  if (gN.r && gN.y > K.y + 0.45 + step * .75) { K.speed *= -0.25; K.vx *= -0.3; K.vz *= -0.3; }
+  else if (K.grounded && railBlock(K.x, K.z, nx, nz, K.y)) { vibrate(20); }
   else { K.x = nx; K.z = nz; }
 
   // Boden / Rampe / Kuppe: Fällt der Boden schneller weg, als die Schwerkraft zieht, hebt das Kart ab
@@ -541,7 +557,7 @@ function update(dt) {
   if (K.grounded) {
     const pred = K.y + K.vyG * dt - 14 * dt * dt;
     if (gr.y >= pred - .05) {
-      K.vyG = Math.max(-30, Math.min(25, (gr.y - K.y) / Math.max(dt, .001)));
+      K.vyG = gr.y - K.y > .3 ? 0 : Math.max(-30, Math.min(25, (gr.y - K.y) / Math.max(dt, .001)));
       K.y = gr.y;
     } else {
       K.grounded = false; K.vy = K.vyG; K.flight = K.vy > 3;
@@ -563,6 +579,13 @@ function update(dt) {
       K.flight = false; K.trick = 0;
     }
   }
+
+  // Zu lange neben der Strecke? Nach 3 Sekunden zurücksetzen
+  if (started && canDrive() && !onRoad(K.x, K.z)) {
+    const before = offT; offT += dt;
+    if (before < 1.2 && offT >= 1.2) showMsg('Zurück zur Strecke!');
+    if (offT >= 3) { offT = 0; showMsg('Zurückgesetzt'); respawn(); }
+  } else offT = 0;
 
   // Ins Wasser gefallen?
   if (K.y < WATER_Y - .25 && canDrive() && isLake(TER, K.x, K.z) && !roadAt(K.x, K.z, K.y + 1)) {

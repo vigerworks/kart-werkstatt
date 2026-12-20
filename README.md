@@ -26,7 +26,7 @@ Die Seite im Handy-Browser (Chrome) öffnen, „Als App installieren“ antippen
 | Shift / Leertaste | Hüpfen und Driften (loslassen = Mini-Turbo); in der Luft: Trick |
 | E | Item benutzen (S + E: Bowlingkugel nach hinten) |
 | C | Kamera nah / weit |
-| R | Zurück auf die Strecke |
+| R | Zurück auf die Strecke (passiert nach 3 s neben der Strecke auch automatisch) |
 | M | Übersichtskarte ein / aus |
 | H | Hilfe ein / aus |
 | Esc | Zurück |
@@ -38,6 +38,7 @@ Die Seite im Handy-Browser (Chrome) öffnen, „Als App installieren“ antippen
 - **Zeitfahren** mit Rekorden und Geister-Kart
 - **Items:** Turbo, 3× Turbo, Bananenschale, Bowlingkugel, Lenkrakete, Schutzblase
 - **Landschaft:** flach, hügelig oder bergig; Straßen mit Höhen, Steigungen, Kuppensprüngen, Steilkurven und Brücken; Gelände-Pinsel (Hügel, Senke, Glätten) und Seen
+- **Brücken im Editor:** Punkt anklicken → „Brücke bis zum nächsten Punkt“; kreuzt sich die Strecke, baut „Brücke bauen“ sie automatisch. Über tiefem Wasser wird die Straße selbst zur Brücke, über flachem zum Damm
 - **Strecken-Editor:** Punkte ziehen, Straßenbreite und -höhe, Boost-Felder, Item-Boxen, Rampen, Bäume, Hütchen, Felsen, Trampoline, Portal-Paare, Eis, Schlamm, Drehkreisel, Pendelhammer, Münzen, Rundenzahl, Teilen-Code
 - **Garage:** 9 Karosserien (u. a. Badewanne, Hotdog, Ufo, Einkaufswagen, Raketenschlitten), 6 Radarten, Spoiler, Aufsätze, Farben – die Teile bestimmen die Fahrwerte
 - **Fahrer:** 7 Köpfe (u. a. Roboter, Alien, Kürbis, Fischglas-Helm), Kopfbedeckung, Ohren & Hörner, 8 Augen, 7 Münder, Rücken (Flügel, Umhang, Jetpack, Panzer), Farben, Größe

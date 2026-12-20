@@ -31,7 +31,7 @@ export function buildRoad(path, terrain, roadAt) {
   });
   // Brückenstellen: Straße deutlich über dem Gelände
   const gap = F.map(f => f.h - terrain.at(f.x, f.z));
-  const bridge = gap.map(v => v > 2.2);
+  const bridge = gap.map((v, i) => v > 2.2 || !!path[i][5]);
 
   const road = [], roadUV = [], curb = [], curbUV = [], wall = [], idxR = [], idxC = [], idxW = [];
   let v = 0;
@@ -66,6 +66,15 @@ export function buildRoad(path, terrain, roadAt) {
   mk(road, roadUV, idxR, new THREE.MeshLambertMaterial({ map: roadTex }));
   mk(curb, curbUV, idxC, new THREE.MeshLambertMaterial({ map: curbTex }));
   mk(wall, null, idxW, new THREE.MeshLambertMaterial({ color: 0x9a948a, side: THREE.DoubleSide }));
+
+  // Brüstung auf Brücken
+  const rail = [], idxRl = [];
+  for (let i = 0; i <= n; i++) {
+    const f = F[i % n];
+    for (const o of [f.w / 2 + CURB, -f.w / 2 - CURB]) { const y = yAt(f, o); rail.push(f.x + f.lx * o, y, f.z + f.lz * o, f.x + f.lx * o, y + .85, f.z + f.lz * o); }
+  }
+  for (let i = 0; i < n; i++) if (bridge[i] && bridge[(i + 1) % n]) { const w = i * 4, x = w + 4; idxRl.push(w, w + 1, x, x, w + 1, x + 1, w + 2, x + 2, w + 3, w + 3, x + 2, x + 3); }
+  if (idxRl.length) mk(rail, null, idxRl, new THREE.MeshLambertMaterial({ color: 0xe4ddcf, side: THREE.DoubleSide }));
 
   // Unterseite der Brücken + Pfeiler (nicht mitten auf eine darunterliegende Straße)
   const under = [], idxU = [];
