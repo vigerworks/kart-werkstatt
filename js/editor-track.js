@@ -8,7 +8,7 @@ import { loadTracks, getTrack, upsertTrack, deleteTrack, newId, encodeTrack, dec
 const $ = id => document.getElementById(id);
 const MAX_OBJ = 300;
 const HINTS = {
-  points: ['<b>Punkt ziehen</b> – verschieben', '<b>Klick auf Straße</b> – neuer Punkt', '<b>Rechtsklick / Entf</b> – Punkt löschen', '<b>Punkt anklicken</b> – Breite, Start'],
+  points: ['<b>Punkt ziehen</b> – verschieben', '<b>Klick auf Straße</b> – neuer Punkt', '<b>Rechtsklick / Entf / lange drücken</b> – Punkt löschen', '<b>Punkt anklicken</b> – Breite, Höhe, Start', '<b>Mausrad / zwei Finger</b> – zoomen'],
   boost: ['<b>Klick auf Straße</b> – Boost-Feld setzen', 'Richtung folgt der Strecke', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen'],
   item: ['<b>Klick auf Straße</b> – Reihe aus 3 Boxen', '<b>Klick daneben</b> – einzelne Box', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen'],
   tree: ['<b>Klick</b> – Baum pflanzen', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen'],
@@ -36,10 +36,12 @@ export function initEditor(callbacks) {
   cb = callbacks;
   cv = $('ed-canvas'); ctx = cv.getContext('2d');
 
-  cv.addEventListener('pointerdown', onDown);
-  cv.addEventListener('pointermove', onMove);
-  cv.addEventListener('pointerup', onUp);
-  cv.addEventListener('pointercancel', onUp);
+  cv.addEventListener('pointerdown', gDown);
+  cv.addEventListener('pointermove', gMove);
+  cv.addEventListener('pointerup', gUp);
+  cv.addEventListener('pointercancel', gUp);
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+  $('ed-zoom0').addEventListener('click', () => { zoom = 1; panX = panY = 0; applyView(); });
   cv.addEventListener('pointerleave', () => { hover = null; draw(); });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('resize', () => { if (visible()) resize(); });
@@ -114,7 +116,79 @@ const clone = o => JSON.parse(JSON.stringify(o));
 
 export function refreshEditor() { resize(); }
 
+// ---------------- Zoom, Zwei-Finger-Gesten, Langdruck ----------------
+let zoom = 1, panX = 0, panY = 0, baseScale = 1, baseOX = 0, baseOY = 0;
+const ptrs = new Map();
+let pinch = null, gestureUndo = false, lp = null;
+function applyView() {
+  scale = baseScale * zoom; offX = baseOX + panX; offY = baseOY + panY;
+  $('ed-zoom0').hidden = zoom <= 1.01;
+  draw();
+}
+function zoomAt(cx, cy, z) {
+  const r = cv.getBoundingClientRect(), mx = cx - r.left, my = cy - r.top;
+  const wx = (mx - offX) / scale, wy = (my - offY) / scale;
+  zoom = Math.max(1, Math.min(5, z));
+  scale = baseScale * zoom;
+  panX = mx - wx * scale - baseOX; panY = my - wy * scale - baseOY;
+  if (zoom <= 1.01) { panX = panY = 0; }
+  applyView();
+}
+function gDown(e) {
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (ptrs.size === 2) {
+    clearTimeout(lp?.t); lp = null;
+    // Zwei Finger: begonnene Aktion des ersten Fingers zurücknehmen, dann zoomen/verschieben
+    if (gestureUndo) { dragP = dragO = -1; painting = false; doUndo(); gestureUndo = false; }
+    dragP = dragO = -1; painting = false;
+    const [a, b] = [...ptrs.values()];
+    pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, px: panX, py: panY };
+    const r = cv.getBoundingClientRect();
+    pinch.wx = (pinch.mx - r.left - offX) / scale; pinch.wy = (pinch.my - r.top - offY) / scale;
+    return;
+  }
+  if (ptrs.size > 2) return;
+  const before = undo.length;
+  onDown(e);
+  gestureUndo = undo.length > before;
+  // Langdruck (Touch) auf Punkt oder Objekt = löschen
+  if (e.pointerType === 'touch' && (dragP >= 0 || dragO >= 0)) {
+    const which = dragP >= 0 ? ['p', dragP] : ['o', dragO];
+    lp = { t: setTimeout(() => {
+      if (!lp) return;
+      if (gestureUndo) { undo.pop(); gestureUndo = false; }
+      dragP = dragO = -1;
+      if (which[0] === 'p') removePoint(which[1]); else removeObj(which[1]);
+      if (navigator.vibrate) try { navigator.vibrate(40); } catch (er) {}
+      lp = null;
+    }, 550) };
+  }
+}
+function gMove(e) {
+  const p = ptrs.get(e.pointerId);
+  if (p) { p.x = e.clientX; p.y = e.clientY; if (lp && Math.hypot(p.x - p.x0, p.y - p.y0) > 10) { clearTimeout(lp.t); lp = null; } }
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], r = cv.getBoundingClientRect();
+    zoom = Math.max(1, Math.min(5, pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0));
+    scale = baseScale * zoom;
+    const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+    panX = mx - pinch.wx * scale - baseOX; panY = my - pinch.wy * scale - baseOY;
+    applyView();
+    return;
+  }
+  if (pinch) return;
+  onMove(e);
+}
+function gUp(e) {
+  ptrs.delete(e.pointerId);
+  if (lp) { clearTimeout(lp.t); lp = null; }
+  if (pinch) { if (ptrs.size < 2) { pinch = null; ptrs.clear(); } return; }
+  onUp(e);
+  gestureUndo = false;
+}
+
 export function openEditor(id) {
+  zoom = 1; panX = panY = 0;
   open(id);
   setMode(mode);
   resize();
@@ -259,8 +333,8 @@ function resize() {
   const w = cv.clientWidth, h = cv.clientHeight;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
   const size = Math.min(w, h) * 0.96;
-  scale = size / WORLD; offX = (w - size) / 2; offY = (h - size) / 2;
-  draw();
+  baseScale = size / WORLD; baseOX = (w - size) / 2; baseOY = (h - size) / 2;
+  applyView();
 }
 const toWorld = e => {
   const r = cv.getBoundingClientRect();

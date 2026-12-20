@@ -4,6 +4,7 @@ import { buildKart, disposeObject, animateKart } from './models.js';
 import { resultsEnter } from './race.js';
 import { initRace, setupRace, beginRace, canDrive, isDone, tickRace, respawnPoint, raceRunning, raceTime, raceLaps, playerProgress } from './race.js';
 import { makeOpponents, clearOpponents, updateOpponents, opponents, gridSlot, progress } from './ai.js';
+import { TOUCH, initTouch, tiltSteer, vibrate, goFullscreen, touchSettings, setTouchSetting } from './touch.js';
 import { computeTerrain, roadQuery, WATER_Y, isLake, heightColor } from './terrain.js';
 import { buildRoad, buildTerrainMesh } from './road.js';
 import { buildFeatures, drawGroundFeatures, animateFeatures, affect, COIN_MAX } from './features.js';
@@ -19,7 +20,7 @@ let P = physics(calcStats(normalizeKart({}), normalizeDriver({})));
 let renderer, scene, camera, container, kart, shadow, padTex;
 let active = false, started = false, onExit = null, lastRun = null, camMode = 0, helpOn = true;
 let TER = null, roadAt = () => null, grassTex = null;
-let mini = null, miniOn = true, miniT = 0;
+let mini = null, miniOn = true, miniT = 0, paused = false;
 let trackGroup = null, onRoad = () => true, colliders = [], pads = [], items = [], cones = [], ramps = [], PATH = [], itemMat, rampTex, msgT = 0;
 const keys = {};
 const parts = [];
@@ -30,7 +31,7 @@ export function initGame(el) {
   container = el;
 
   renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, TOUCH ? 1 : 1.25));
   renderer.setSize(innerWidth, innerHeight);
   container.prepend(renderer.domElement);
   scene = new THREE.Scene();
@@ -111,11 +112,19 @@ export function initGame(el) {
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', clearKeys);
   $('g-back').addEventListener('click', exit);
+  initTouch(keys, { item: () => { begin(); if (canDrive() && !(K.spinT > 0)) useItem(K, racers(), down('KeyS', 'ArrowDown')); }, pause: () => setPause(true) });
+  $('p-resume').addEventListener('click', () => setPause(false));
+  $('p-restart').addEventListener('click', () => { setPause(false); runTrack(...lastRun); });
+  $('p-quit').addEventListener('click', () => { setPause(false); exit(); });
+  $('p-tilt').checked = touchSettings.tilt; $('p-vibe').checked = touchSettings.vibe;
+  $('p-tilt').addEventListener('change', e => setTouchSetting('tilt', e.target.checked));
+  $('p-vibe').addEventListener('change', e => setTouchSetting('vibe', e.target.checked));
+  $('p-map').addEventListener('change', e => { miniOn = e.target.checked; $('minimap').hidden = !miniOn; });
   initRace(scene, { msg: showMsg, exit, restart: () => runTrack(...lastRun) });
   initItems(scene, {
     groundAt, spawn, colliders: () => colliders,
     onHit(r, owner, type, res) {
-      if (r === K) showMsg(res === 'shield' ? 'Schutzblase geplatzt!' : res === 'hit' ? 'Getroffen!' : '');
+      if (r === K) { showMsg(res === 'shield' ? 'Schutzblase geplatzt!' : res === 'hit' ? 'Getroffen!' : ''); vibrate(res === 'hit' ? [90, 40, 90] : 40); }
       else if (owner === K && res === 'hit') showMsg('Treffer: ' + r.name + '!');
     },
   });
@@ -123,9 +132,15 @@ export function initGame(el) {
   requestAnimationFrame(loop);
 }
 
-function showMsg(t) { $('gmsg').textContent = t; msgT = 1.6; }
+function showMsg(t) { $('gmsg').textContent = t; msgT = 1.6; if (t === 'ZIEL!') vibrate([60, 50, 60, 50, 160]); else if (t === 'Bumm!' || t === 'Platsch!') vibrate(120); }
+function setPause(on) {
+  if (!active) return;
+  paused = on; $('pause').hidden = !on; clearKeys();
+  document.querySelectorAll('#tc .down').forEach(b => b.classList.remove('down'));
+  if (!on) clock.getDelta();
+}
 function clearKeys() { for (const c in keys) keys[c] = false; }
-function begin() { if (!started) { started = true; $('g-start').style.display = 'none'; beginRace(); } }
+function begin() { if (!started) { started = true; $('g-start').style.display = 'none'; beginRace(); goFullscreen(); } }
 
 export function runTrack(track, kartCfg, driverCfg, exitCb, mode = 'race', opts = {}) {
   lastRun = [track, kartCfg, driverCfg, exitCb, mode, opts];
@@ -152,7 +167,7 @@ export function runTrack(track, kartCfg, driverCfg, exitCb, mode = 'race', opts 
 }
 
 function exit() {
-  active = false; clearKeys();
+  active = false; paused = false; $('pause').hidden = true; clearKeys();
   if (onExit) onExit();
 }
 
@@ -172,7 +187,7 @@ function loadTrack(track) {
   const rnd = makeRng(hashCtrl(ctrl));
 
   // Gelände + Straße als 3D-Band
-  TER = computeTerrain(track, PATH, 128);
+  TER = computeTerrain(track, PATH, TOUCH ? 96 : 128);
   roadAt = roadQuery(PATH, TER.sg);
   if (!grassTex) {
     const gc = document.createElement('canvas'); gc.width = gc.height = 512;
@@ -458,7 +473,8 @@ function update(dt) {
   if (stun) K.spinT -= dt;
   const go = started && canDrive() && !stun;
   const thr = go ? (down('KeyW', 'ArrowUp') ? 1 : 0) - (down('KeyS', 'ArrowDown') ? 1 : 0) : 0;
-  const st = go ? (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0) : 0;
+  const tilt = tiltSteer();
+  const st = go ? (tilt !== null && !down('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight') ? tilt : (down('KeyA', 'ArrowLeft') ? 1 : 0) - (down('KeyD', 'ArrowRight') ? 1 : 0)) : 0;
   const dk = go && down('ShiftLeft', 'ShiftRight', 'Space');
   K.steer += (st - K.steer) * Math.min(1, dt * 8);
 
@@ -561,7 +577,7 @@ function update(dt) {
     const dx = K.x - c.x, dz = K.z - c.z, rr = c.r + 1.1, d2 = dx * dx + dz * dz;
     if (K.y - c.base < c.hgt && d2 < rr * rr) { const d = Math.sqrt(d2) || .01; K.x = c.x + dx / d * rr; K.z = c.z + dz / d * rr; K.speed *= P.bump; K.vx *= .5; K.vz *= .5; }
   }
-  for (const p of pads) if (K.y - K.gy < .3 && (K.x - p.x) ** 2 + (K.z - p.z) ** 2 < 14) K.boost = Math.max(K.boost, 1.1);
+  for (const p of pads) if (K.y - K.gy < .3 && (K.x - p.x) ** 2 + (K.z - p.z) ** 2 < 14) { if (K.boost <= 0) vibrate(25); K.boost = Math.max(K.boost, 1.1); }
   for (const c of cones) {
     if (!c.hit && K.y - K.gy < 1 && (K.x - c.g.position.x) ** 2 + (K.z - c.g.position.z) ** 2 < 2.4) {
       c.hit = true; c.t = 4; c.spin = (Math.random() - .5) * 14;
@@ -680,7 +696,7 @@ let fpsT = 0, fpsN = 0;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
-  if (!active) return;
+  if (!active || paused) return;
   update(dt);
   renderer.render(scene, camera);
   fpsT += dt; fpsN++;

@@ -40,6 +40,8 @@
   </div>
 </section>
 
+<div id="rotate"><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="#fff" stroke-width="4"/><path d="M50 40a18 18 0 0 1-18 18" fill="none" stroke="#ffd84a" stroke-width="4"/><path d="M28 58l6-6v12z" fill="#ffd84a"/></svg><b>Bitte das Handy quer halten</b></div>
+
 <div id="update" hidden><span>Neue Version der Kart-Werkstatt ist da.</span><button class="btn main" id="update-btn">Jetzt neu laden</button></div>
 
 <!-- Streckenauswahl -->
@@ -70,6 +72,7 @@
   </div>
   <div class="stage">
   <canvas id="ed-canvas"></canvas>
+  <button class="btn" id="ed-zoom0" hidden>Ganze Strecke zeigen</button>
   <div class="tools" id="ed-tools" role="toolbar" aria-label="Werkzeuge"></div>
   <div class="hint" id="ed-hint"></div>
   <div class="ptpanel" id="ed-pt" hidden>
@@ -136,6 +139,25 @@
     <div class="coins"><i></i><span id="coinhud">0</span></div>
   </div>
   <div id="gmsg" aria-live="polite"></div>
+  <div id="tc">
+    <button class="tcb" id="tc-l" aria-label="Links lenken"><svg viewBox="0 0 40 40"><path d="M26 8 12 20l14 12z" fill="currentColor"/></svg></button>
+    <button class="tcb" id="tc-r" aria-label="Rechts lenken"><svg viewBox="0 0 40 40"><path d="M14 8l14 12-14 12z" fill="currentColor"/></svg></button>
+    <button class="tcb" id="tc-drift">Drift</button>
+    <button class="tcb" id="tc-brake">Bremse</button>
+    <button class="tcb" id="tc-gas">Gas</button>
+  </div>
+  <button class="btn" id="tc-pause" aria-label="Pause">Pause</button>
+  <div id="pause" hidden>
+    <div class="rbox" role="dialog" aria-labelledby="pause-h">
+      <h2 id="pause-h">Pause</h2>
+      <div class="row"><button class="btn main" id="p-resume">Weiter</button><button class="btn" id="p-restart">Neu starten</button><button class="btn warn" id="p-quit">Beenden</button></div>
+      <div class="popts">
+        <label class="chk"><input type="checkbox" id="p-tilt"> Lenken durch Neigen</label>
+        <label class="chk"><input type="checkbox" id="p-vibe"> Vibration</label>
+        <label class="chk"><input type="checkbox" id="p-map" checked> Übersichtskarte</label>
+      </div>
+    </div>
+  </div>
   <canvas id="minimap" width="200" height="200" aria-label="Übersichtskarte"></canvas>
   <div id="r-place" hidden></div>
   <div id="race" hidden><div id="r-lap"></div><div id="r-time"></div><div id="r-best"></div></div>

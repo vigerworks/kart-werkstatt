@@ -12,6 +12,10 @@ Ein Kart-Rennspiel für den Browser, ähnlich Mario Kart, mit eigenem **Strecken
 
 Nach dem ersten Start funktioniert das Spiel auch ohne Internet. Gibt es eine neue Version, erscheint unten der Hinweis „Neue Version ist da – jetzt neu laden“.
 
+## Auf dem Handy
+
+Die Seite im Handy-Browser (Chrome) öffnen, „Als App installieren“ antippen und das Handy **quer** halten. Auf Touch-Geräten erscheinen automatisch Tasten: links lenken, rechts **Gas**, **Bremse** und **Drift**; das Item-Feld unten in der Mitte antippen, um ein Item zu benutzen. Über **Pause** lassen sich Lenken durch Neigen, Vibration und die Übersichtskarte einstellen. Im Strecken-Editor: **lange drücken** löscht, **zwei Finger** zoomen und verschieben.
+
 ## Steuerung (Tastatur)
 
 | Taste | Aktion |
@@ -68,5 +72,6 @@ Alles wird im Browser bzw. in der App gespeichert. Mit **„Spielstand sichern�
 | `js/progress.js` | Statistik, Pokale, Freischaltungen |
 | `js/builtin.js` | Die 8 Pokal-Strecken |
 | `js/pwa.js` | Installieren, Updates, Spielstand sichern/laden |
+| `js/touch.js` | Handy: Touch-Tasten, Neigen, Vibration, Vollbild |
 
 Lokal testen: im Ordner `python3 -m http.server` starten und `http://localhost:8000` öffnen.
