@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kart-Werkstatt</title>
+<meta name="claude:search" content="Ein 3D-Kart-Rennspiel im Browser, ähnlich Mario Kart, mit eigenem Strecken-Editor. Man baut Strecken in der Draufsicht aus ziehbaren Punkten mit Breite, Boost-Feldern, Item-Boxen, Bäumen, Hütchen und Felsen, teilt sie per Code und fährt sie aus der Verfolgerperspektive mit Drift und Mini-Turbo. In der Garage baut man Karts aus Karosserie, Rädern und Spoiler, im Fahrer-Editor gestaltet man Figuren; die Teile bestimmen die Fahrwerte.">
+<meta name="theme-color" content="#123a6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+
+<!-- Hauptmenü -->
+<section id="menu">
+  <h1>Kart-Werkstatt</h1>
+  <div class="sub">Bau deine Strecke – und fahr sie selbst</div>
+  <div class="mgrid">
+    <button class="mbtn" id="m-drive"><b>Fahren</b><span>Strecke wählen und los</span></button>
+    <button class="mbtn" id="m-edit"><b>Strecken-Editor</b><span>Strecken bauen und teilen</span></button>
+    <button class="mbtn" id="m-garage"><b>Garage</b><span>Kart zusammenbauen</span></button>
+    <button class="mbtn" id="m-char"><b>Fahrer</b><span>Figur gestalten</span></button>
+    <button class="mbtn wide" id="m-prog"><b>Pokale &amp; Freischaltungen</b><span>Was du schon geschafft hast – und was noch wartet</span></button>
+  </div>
+  <div class="mrow">
+    <button class="btn main" id="m-install" hidden>Als App installieren</button>
+    <button class="btn" id="m-export">Spielstand sichern</button>
+    <button class="btn" id="m-import">Spielstand laden</button>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+  </div>
+  <div id="save-msg" aria-live="polite"></div>
+  <div class="iq" id="import-q" hidden>
+    <b>Spielstand vom <span id="import-when"></span> laden?</b>
+    <span>Dein aktueller Stand (Strecken, Karts, Fahrer, Rekorde, Pokale) wird dabei ersetzt.</span>
+    <div><button class="btn warn" id="import-yes">Ja, laden</button><button class="btn" id="import-no">Abbrechen</button></div>
+  </div>
+</section>
+
+<div id="update" hidden><span>Neue Version der Kart-Werkstatt ist da.</span><button class="btn main" id="update-btn">Jetzt neu laden</button></div>
+
+<!-- Streckenauswahl -->
+<section id="select" hidden>
+  <header><button class="btn" id="s-back">Zurück</button><h2>Strecke wählen</h2><span class="sp"></span><span id="s-who"></span><button class="btn" id="s-garage">Garage</button><button class="btn" id="s-driver">Fahrer</button></header>
+  <div class="setbar" id="s-set"></div>
+  <div id="s-list"></div>
+</section>
+
+<!-- Strecken-Editor -->
+<section id="editor" hidden>
+  <div class="tbar">
+    <button class="btn" id="ed-back">Menü</button>
+    <select id="ed-list" aria-label="Strecke auswählen"></select>
+    <input id="ed-name" aria-label="Name der Strecke" maxlength="40">
+    <button class="btn" id="ed-new">Neu</button>
+    <button class="btn" id="ed-rand">Zufall</button>
+    <button class="btn" id="ed-copy">Kopie</button>
+    <button class="btn warn" id="ed-del">Löschen</button>
+    <button class="btn" id="ed-undo">Rückgängig</button>
+    <button class="btn" id="ed-rev">Richtung umdrehen</button>
+    <label class="chk"><input type="checkbox" id="ed-forest"> Wald</label>
+    <label class="chk">Runden <select id="ed-laps" aria-label="Anzahl Runden"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <button class="btn" id="ed-share">Teilen-Code</button>
+    <span class="sp"></span>
+    <button class="btn main" id="ed-test">Testfahrt</button>
+  </div>
+  <div class="stage">
+  <canvas id="ed-canvas"></canvas>
+  <div class="tools" id="ed-tools" role="toolbar" aria-label="Werkzeuge"></div>
+  <div class="hint" id="ed-hint"></div>
+  <div class="ptpanel" id="ed-pt" hidden>
+    <b id="pt-title">Punkt</b>
+    <label for="pt-w">Straßenbreite <span id="pt-wv"></span></label>
+    <input id="pt-w" type="range" min="10" max="28" step="1">
+    <div class="row"><button class="btn" id="pt-start">Start hier</button><button class="btn warn" id="pt-del">Punkt löschen</button></div>
+  </div>
+  <div class="ebot"><span id="ed-info"></span><span id="ed-warn"></span><span id="ed-msg"></span></div>
+  </div>
+</section>
+
+<!-- Garage und Fahrer (Inhalt baut js/editor-parts.js) -->
+<section id="garage" class="parts" hidden></section>
+<section id="driver" class="parts" hidden></section>
+
+  <div class="modal" id="modal" hidden>
+    <div class="mbox" role="dialog" aria-labelledby="md-title">
+      <h3 id="md-title">Teilen-Code</h3>
+      <p>Kopiere diesen Code zum Weitergeben – oder füge einen fremden Code ein und lade ihn als neuen Eintrag.</p>
+      <textarea id="md-code" spellcheck="false" aria-label="Teilen-Code"></textarea>
+      <div class="row">
+        <button class="btn main" id="md-copy">Kopieren</button>
+        <button class="btn" id="md-load">Code laden</button>
+        <button class="btn" id="md-close">Schließen</button>
+      </div>
+      <div id="md-msg"></div>
+    </div>
+  </div>
+
+<!-- Siegerehrung nach einem Grand Prix -->
+<section id="award" hidden>
+  <div class="awbox">
+    <div id="aw-trophy"></div>
+    <h2 id="aw-h"></h2>
+    <p id="aw-sub"></p>
+    <div id="aw-table"></div>
+    <div id="aw-unlock"></div>
+    <div class="row"><button class="btn main" id="aw-again">Nochmal fahren</button><button class="btn" id="aw-select">Zur Auswahl</button></div>
+  </div>
+</section>
+
+<!-- Pokale & Freischaltungen -->
+<section id="prog" hidden>
+  <header><button class="btn" id="p-back">Zurück</button><h2>Pokale &amp; Freischaltungen</h2></header>
+  <p id="p-stats"></p>
+  <h3>Pokale</h3>
+  <div id="p-cups"></div>
+  <h3>Freischaltungen</h3>
+  <div id="p-unlocks"></div>
+</section>
+
+<!-- Fahren -->
+<section id="game" hidden>
+  <div id="hud">
+    <div id="spd">0<small>km/h</small></div>
+    <div id="gauge"><div id="bar"></div></div>
+    <div id="lbl"></div>
+    <div id="surf"></div>
+  </div>
+  <div id="gmsg" aria-live="polite"></div>
+  <div id="r-place" hidden></div>
+  <div id="race" hidden><div id="r-lap"></div><div id="r-time"></div><div id="r-best"></div></div>
+  <div id="islot"><div id="islot-i"></div><div id="islot-l">kein Item</div></div>
+  <div id="r-laps"></div>
+  <div id="count"></div>
+  <div id="wrong" hidden>Falsche Richtung!</div>
+  <div id="results" hidden>
+    <div class="rbox" role="dialog" aria-labelledby="res-h">
+      <h2 id="res-h">Ziel!</h2>
+      <div id="res-total"></div>
+      <div id="res-new"></div>
+      <div id="res-rank"></div>
+      <div id="res-laps"></div>
+      <div id="res-gp"></div>
+      <div id="res-unlock"></div>
+      <div class="row"><button class="btn main" id="r-again">Nochmal (Enter)</button><button class="btn main" id="r-next" hidden>Nächstes Rennen</button><button class="btn" id="r-back">Zurück (Esc)</button></div>
+    </div>
+  </div>
+  <button class="btn" id="g-back">Zurück (Esc)</button>
+  <div id="help" class="box">
+    <div><b>W / ↑</b>Gas</div>
+    <div><b>S / ↓</b>Bremse / Rückwärts</div>
+    <div><b>A D / ← →</b>Lenken</div>
+    <div><b>Shift / Leer</b>Hüpfen + Driften</div>
+    <div><b>… in der Luft</b>Trick (Boost)</div>
+    <div><b>C</b>Kamera nah / weit</div>
+    <div><b>E</b>Item benutzen</div>
+    <div><b>S + E</b>Kugel nach hinten</div>
+    <div><b>R</b>Zurück auf die Strecke</div>
+    <div><b>H</b>Hilfe ein/aus</div>
+    <div id="fps"></div>
+  </div>
+  <div id="g-start">
+    <h2 id="g-name"></h2>
+    <p id="g-who"></p>
+    <p id="g-mode"></p>
+    <p>Drift: beim Lenken <b>Shift</b> oder <b>Leertaste</b> halten, loslassen für Mini-Turbo.</p>
+    <div class="go">Klicken oder Taste drücken</div>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/pwa.js"></script>
+</body>
+</html>
