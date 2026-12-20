@@ -11,11 +11,23 @@ export const BODIES = {
   sport: { l: 'Sportler',   m: { speed: 2, accel: -1, handling: 1, grip: -1 } },
   buggy: { l: 'Buggy',      m: { speed: -1, accel: 2, handling: 1, grip: 1, drift: 1, weight: -1 } },
   tank:  { l: 'Panzer-Kart', m: { speed: 1, accel: -2, handling: -2, grip: 1, weight: 3 } },
+  tub:   { l: 'Badewanne', m: { speed: -1, handling: -1, grip: -2, drift: 2, weight: 2 } },
+  hotdog: { l: 'Hotdog', m: { speed: 1, accel: 1, handling: -1 } },
+  ufo:   { l: 'Ufo', m: { accel: 1, handling: 2, grip: -1, drift: 1, weight: -2 } },
+  cart:  { l: 'Einkaufswagen', m: { speed: -2, accel: 3, handling: 1, weight: -1 } },
+  rocket: { l: 'Raketenschlitten', m: { speed: 3, accel: -2, handling: -2, drift: 1 } },
 };
 export const WHEELS = {
   normal:  { l: 'Normal',          r: .42, w: .42, m: {} },
   small:   { l: 'Klein und flink', r: .3,  w: .32, m: { accel: 2, handling: 1, speed: -1, grip: -1, drift: 1 } },
   monster: { l: 'Monsterreifen',   r: .62, w: .58, m: { grip: 2, accel: -1, handling: -1, weight: 1 } },
+  donut:   { l: 'Donuts',          r: .44, w: .36, m: { accel: 1, grip: 1, speed: -1, drift: 1 } },
+  gear:    { l: 'Zahnräder',       r: .46, w: .3,  m: { grip: 2, speed: 1, accel: -2 } },
+  wood:    { l: 'Holzräder',       r: .45, w: .34, m: { weight: 1, handling: 1, grip: -1 } },
+};
+export const TOPS = {
+  none: { l: 'Kein Aufsatz' }, fin: { l: 'Haifischflosse' }, propeller: { l: 'Propeller' }, horns: { l: 'Teufelshörner' },
+  antenna: { l: 'Wackelantenne' }, flowers: { l: 'Blumenkasten' }, party: { l: 'Partyhut' },
 };
 export const SPOILERS = {
   none:  { l: 'Kein Spoiler',   m: { accel: 1, grip: -1 } },
@@ -51,7 +63,7 @@ const pick = (v, obj, def) => (v in obj ? v : def);
 export function normalizeKart(k) {
   return {
     id: String(k.id || ''), name: String(k.name || 'Mein Kart').slice(0, 30),
-    body: pick(k.body, BODIES, 'std'), wheels: pick(k.wheels, WHEELS, 'normal'), spoiler: pick(k.spoiler, SPOILERS, 'small'),
+    body: pick(k.body, BODIES, 'std'), wheels: pick(k.wheels, WHEELS, 'normal'), spoiler: pick(k.spoiler, SPOILERS, 'small'), top: pick(k.top, TOPS, 'none'),
     c1: isColor(k.c1) ? k.c1 : '#e23b2e', c2: isColor(k.c2) ? k.c2 : '#24262b',
   };
 }
@@ -90,7 +102,7 @@ export function physics(s) {
 export function randomKart(rnd = Math.random) {
   const r = o => { const k = Object.keys(o); return k[Math.floor(rnd() * k.length)]; };
   const c = () => KART_COLORS[Math.floor(rnd() * KART_COLORS.length)];
-  return { body: r(BODIES), wheels: r(WHEELS), spoiler: r(SPOILERS), c1: c(), c2: c() };
+  return { body: r(BODIES), wheels: r(WHEELS), spoiler: r(SPOILERS), top: rnd() < .5 ? 'none' : r(TOPS), c1: c(), c2: c() };
 }
 export function randomDriver(rnd = Math.random) {
   const r = o => { const k = Object.keys(o); return k[Math.floor(rnd() * k.length)]; };

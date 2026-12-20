@@ -1,6 +1,6 @@
 // Fahrmodus: 3D-Szene, Kart, Arcade-Physik, Kamera, HUD
 import * as THREE from 'three';
-import { buildKart, disposeObject } from './models.js';
+import { buildKart, disposeObject, animateKart } from './models.js';
 import { resultsEnter } from './race.js';
 import { initRace, setupRace, beginRace, canDrive, isDone, tickRace, respawnPoint, raceRunning, raceTime, raceLaps, playerProgress } from './race.js';
 import { makeOpponents, clearOpponents, updateOpponents, opponents, gridSlot, progress } from './ai.js';
@@ -505,6 +505,7 @@ function update(dt) {
   kart.body.scale.set(1 + K.squash * .12, 1 - K.squash * .2, 1 + K.squash * .12);
   K.wheelRot += K.speed * dt / kart.wheelR;
   kart.wheels.forEach(w => w.rotation.x = K.wheelRot);
+  animateKart(kart, dt, K.speed);
   const wheelYaw = K.drifting ? K.dDir * 0.25 + K.steer * 0.15 : K.steer * 0.4;
   kart.pivots.forEach(p => p.rotation.y = wheelYaw);
   kart.flame.visible = K.boost > 0;

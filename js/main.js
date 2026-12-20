@@ -12,7 +12,7 @@ import { BUILTIN } from './builtin.js';
 import { CUPS, POINTS, TROPHY, UNLOCKS, unlockName, lockInfo, report, stats } from './progress.js';
 import { AI_NAMES } from './ai.js';
 import {
-  BODIES, WHEELS, SPOILERS, SIZES, HEADS, HATS, EYES, MOUTHS, KART_COLORS, SKIN, SUIT,
+  BODIES, WHEELS, SPOILERS, TOPS, SIZES, HEADS, HATS, EYES, MOUTHS, KART_COLORS, SKIN, SUIT,
   KART_DEFAULTS, DRIVER_DEFAULTS, normalizeKart, normalizeDriver, calcStats, randomKart, randomDriver,
 } from './parts.js';
 
@@ -69,6 +69,7 @@ const garage = createPartEditor({
     { k: 'body', l: 'Karosserie', type: 'choice', opts: BODIES, info: v => modText(BODIES[v].m) },
     { k: 'wheels', l: 'Räder', type: 'choice', opts: WHEELS, info: v => modText(WHEELS[v].m) },
     { k: 'spoiler', l: 'Spoiler', type: 'choice', opts: SPOILERS, info: v => modText(SPOILERS[v].m) },
+    { k: 'top', l: 'Aufsatz', type: 'choice', opts: TOPS },
     { k: 'c1', l: 'Hauptfarbe', type: 'color', palette: KART_COLORS },
     { k: 'c2', l: 'Zweitfarbe', type: 'color', palette: KART_COLORS },
   ],

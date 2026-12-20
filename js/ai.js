@@ -1,6 +1,6 @@
 // Computer-Gegner: folgen der Ideallinie, bremsen vor Kurven, nutzen Boost-Felder und Rampen
 import * as THREE from 'three';
-import { buildKart, disposeObject } from './models.js';
+import { buildKart, disposeObject, animateKart } from './models.js';
 import { calcStats, physics, normalizeKart, normalizeDriver, randomKart, randomDriver } from './parts.js';
 
 export const AI_NAMES = ['Bruno', 'Lotte', 'Ziggy', 'Mira', 'Kalle', 'Pina', 'Rudi', 'Smilla', 'Otto', 'Fenja'];
@@ -157,6 +157,7 @@ function place(a, dt = 0) {
   m.body.rotation.set(a.pitch, a.visYaw + (a.spinT > 0 ? (1 - a.spinT / 1.1) * Math.PI * 4 : 0), 0, 'YXZ');
   a.wheelRot += a.speed * dt / m.wheelR;
   m.wheels.forEach(w => { w.rotation.x = a.wheelRot; });
+  animateKart(m, dt, a.speed);
   m.pivots.forEach(p => { p.rotation.y = a.visYaw * .6; });
   m.flame.visible = a.boost > 0;
   if (a.boost > 0) m.flame.scale.set(1, .8 + Math.random() * .6, 1);

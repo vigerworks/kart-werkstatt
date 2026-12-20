@@ -1,6 +1,6 @@
 // Eine gemeinsame 3D-Vorschau für Garage und Fahrer-Editor (dreht sich, mit der Maus drehbar)
 import * as THREE from 'three';
-import { disposeObject } from './models.js';
+import { disposeObject, animateKart } from './models.js';
 
 let renderer, scene, camera, holder, host = null, model = null, active = false;
 let rotY = 0.6, dragX = null, idle = 0, zoom = 1, t = 0;
@@ -58,6 +58,7 @@ function loop() {
   if (idle > 0) idle -= dt; else if (dragX === null && !drv) rotY += dt * .5;
   // Fahrer-Editor: sanft hin und her schwenken, damit das Gesicht sichtbar bleibt
   holder.rotation.y = drv ? rotY + Math.sin(t * .7) * .5 : rotY;
+  if (model.userData.km) animateKart(model.userData.km, dt, 6);
   const dist = (drv ? 5.4 : 8.2) * zoom * (camera.aspect < 1 ? 1.35 : 1);
   camera.position.set(0, drv ? 2.9 : 3.2, dist);
   camera.lookAt(0, drv ? 1.45 : .8, 0);
