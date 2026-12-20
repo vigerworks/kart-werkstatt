@@ -157,7 +157,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #res-laps .bl{border:0;margin-top:4px;color:var(--acc)}
 .rbox .row{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
 .crec{font-size:13px;color:var(--acc);font-weight:700}
-#ed-laps{min-height:36px;font-size:16px;border-radius:8px;border:0;padding:0 6px}
+#ed-laps,#ed-land{min-height:36px;font-size:16px;border-radius:8px;border:0;padding:0 6px}
 #r-place{position:fixed;right:22px;bottom:14px;font-size:84px;font-weight:800;line-height:1;color:#fff;text-shadow:0 5px 0 #e23b2e,0 8px 18px rgba(0,0,0,.5);pointer-events:none}
 #r-place small{font-size:30px;margin-left:2px}
 #res-rank{margin:6px 0 12px;text-align:left}
@@ -228,3 +228,4 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .freesw input{width:24px;height:24px;flex:none;margin-top:2px;accent-color:#ffd84a}
 .freesw b{display:block;font-size:17px}
 .freesw span{font-size:14px;opacity:.9}
+.ic-terra{background:linear-gradient(160deg,#bfa27a 0 35%,#5fae4a 35% 70%,#3c8fd6 70%);clip-path:polygon(0 100%,30% 30%,50% 60%,75% 10%,100% 100%);border-radius:0}

@@ -30,7 +30,7 @@ export function gridSlot(p, k) {
   const a = p[i], b = p[(i + 2) % N];
   let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
   const side = (k % 2 ? 1 : -1) * a[2] * 0.22;
-  return { x: a[0] - tz * side, z: a[1] + tx * side, h: Math.atan2(tx, tz), pi: i };
+  return { x: a[0] - tz * side, z: a[1] + tx * side, y: a[3], h: Math.atan2(tx, tz), pi: i };
 }
 
 export function makeOpponents(sc, p, count, difficulty, seed = Math.random, presets = null) {
@@ -57,7 +57,7 @@ export function makeOpponents(sc, p, count, difficulty, seed = Math.random, pres
     ais.push({
       name: names[k], kart: kc, driver: dc, m, shadow,
       P: physics(calcStats(kc, dc)), weight: calcStats(kc, dc).weight,
-      x: g.x, z: g.z, y: 0, vy: 0, h: g.h, speed: 0, vx: 0, vz: 0, pi: g.pi,
+      x: g.x, z: g.z, y: g.y, vy: 0, vyG: 0, gy: g.y, h: g.h, speed: 0, vx: 0, vz: 0, pi: g.pi,
       lane: (k % 2 ? 1 : -1) * .6, laneT: 1 + seed() * 3, laneTarget: 0, boost: 0, grounded: true, flight: false, rampVy: 0,
       visYaw: 0, pitch: 0, wheelRot: 0, laps: 0, nextCp: 0, finishT: null, wob: seed() * 10,
       item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, holdT: 0, coins: 0, portalCd: 0,
@@ -128,22 +128,29 @@ export function updateOpponents(dt, env) {
     const fx = Math.sin(a.h), fz = Math.cos(a.h), k = 1 - Math.exp(-P.grip * mods.grip * dt);
     a.vx += (fx * a.speed - a.vx) * k; a.vz += (fz * a.speed - a.vz) * k;
     const nx = a.x + a.vx * dt, nz = a.z + a.vz * dt;
-    if (env.groundAt(nx, nz).y > a.y + .45) { a.speed *= .3; a.vx *= -.3; a.vz *= -.3; } else { a.x = nx; a.z = nz; }
+    const step = Math.hypot(a.vx, a.vz) * dt;
+    if (env.groundAt(nx, nz, a.y + .5).y > a.y + .45 + step * .75) { a.speed *= .3; a.vx *= -.3; a.vz *= -.3; } else { a.x = nx; a.z = nz; }
     const lim = 148; a.x = Math.max(-lim, Math.min(lim, a.x)); a.z = Math.max(-lim, Math.min(lim, a.z));
-    const gr = env.groundAt(a.x, a.z);
+    const gr = env.groundAt(a.x, a.z, a.y + .5);
+    a.gy = gr.y;
     if (a.grounded) {
-      if (gr.y >= a.y - .35) { a.y = gr.y; a.rampVy = gr.r ? Math.max(0, a.vx * gr.r.s + a.vz * gr.r.c) * gr.r.H / gr.r.L : 0; }
-      else { a.grounded = false; a.flight = a.rampVy > 1.5; a.vy = a.flight ? a.rampVy * 1.15 + 2 : 0; }
+      const pred = a.y + a.vyG * dt - 14 * dt * dt;
+      if (gr.y >= pred - .05) { a.vyG = Math.max(-30, Math.min(25, (gr.y - a.y) / Math.max(dt, .001))); a.y = gr.y; }
+      else { a.grounded = false; a.vy = a.vyG; a.flight = a.vy > 3; if (a.flight) a.vy += 1.5; }
+      // Steigung wirkt aufs Tempo
+      a.speed -= Math.max(-1, Math.min(1, a.vyG / Math.max(4, a.speed))) * 11 * dt;
     }
     if (!a.grounded) {
       a.vy -= (a.flight ? 18 : 28) * dt; a.y += a.vy * dt;
-      if (a.y <= gr.y) { a.y = gr.y; a.vy = 0; a.grounded = true; if (a.flight && Math.random() < .5) a.boost = Math.max(a.boost, .8); a.flight = false; }
+      if (a.y <= gr.y) { a.y = gr.y; a.vy = 0; a.vyG = 0; a.grounded = true; if (a.flight && Math.random() < .5) a.boost = Math.max(a.boost, .8); a.flight = false; }
     }
-    if (a.y < .3) for (const p of env.pads) if ((a.x - p.x) ** 2 + (a.z - p.z) ** 2 < 14) a.boost = Math.max(a.boost, 1.1);
+    // Ins Wasser gefallen: zurück auf die Strecke
+    if (a.y < env.waterY - .25) { const q = path[a.pi], q2 = path[(a.pi + 2) % n]; a.x = q[0]; a.z = q[1]; a.y = q[3]; a.h = Math.atan2(q2[0] - q[0], q2[1] - q[1]); a.speed = 0; a.vx = a.vz = a.vy = a.vyG = 0; a.grounded = true; }
+    if (a.y - a.gy < .3) for (const p of env.pads) if ((a.x - p.x) ** 2 + (a.z - p.z) ** 2 < 14) a.boost = Math.max(a.boost, 1.1);
     if (env.touchItems(a.x, a.y, a.z)) env.gotBox(a);
 
     let pt = 0;
-    if (a.grounded && gr.r) pt = -Math.atan(gr.r.H / gr.r.L * Math.cos(a.h - gr.r.h));
+    if (a.grounded) pt = -Math.atan(a.vyG / Math.max(4, a.speed));
     else if (a.flight) pt = -Math.max(-.45, Math.min(.45, a.vy * .035));
     a.pitch += (pt - a.pitch) * Math.min(1, dt * 10);
     place(a, dt);
@@ -161,6 +168,6 @@ function place(a, dt = 0) {
   m.pivots.forEach(p => { p.rotation.y = a.visYaw * .6; });
   m.flame.visible = a.boost > 0;
   if (a.boost > 0) m.flame.scale.set(1, .8 + Math.random() * .6, 1);
-  a.shadow.position.set(a.x, (a.grounded ? a.y : 0) + .03, a.z);
+  a.shadow.position.set(a.x, (a.gy ?? a.y) + .08, a.z);
   a.shadow.rotation.z = a.h + a.visYaw;
 }

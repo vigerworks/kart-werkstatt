@@ -45,9 +45,18 @@ export function buildFeatures(parent, p, objs, h) {
   path = p; hooks = h; T = 0;
   tramps = []; portals = []; zones = []; spins = []; hammers = []; coins = [];
 
+  const base = o => h.groundY(o.x, o.z, 1e9);
   for (const o of objs) {
+    o._b = base(o);
+    if (o.t === 'ice' || o.t === 'mud') {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      drawGroundFeatures(c.getContext('2d'), 128 / ((o.t === 'ice' ? ICE_R : MUD_R) * 2), [{ t: o.t, x: 0, z: 0 }], o.t === 'ice' ? ICE_R : MUD_R);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const R = o.t === 'ice' ? ICE_R : MUD_R;
+      group.add(h.decal(new THREE.CircleGeometry(R, 24, 0, Math.PI * 2), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }), o.x, o.z, 0, .07, o._b + 1));
+    }
     if (o.t === 'tramp') {
-      const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
+      const g = new THREE.Group(); g.position.set(o.x, o._b, o.z);
       const ring = new THREE.Mesh(new THREE.CylinderGeometry(TRAMP_R, TRAMP_R + .1, .35, 20), lam(0xe23b2e)); ring.position.y = .17; g.add(ring);
       const mat = new THREE.Mesh(new THREE.CylinderGeometry(TRAMP_R * .82, TRAMP_R * .82, .37, 20), lam(0x24262b)); mat.position.y = .19; g.add(mat);
       const star = new THREE.Mesh(new THREE.CircleGeometry(TRAMP_R * .45, 5), basic(0xffd23a)); star.rotation.x = -Math.PI / 2; star.position.y = .39; g.add(star);
@@ -60,14 +69,14 @@ export function buildFeatures(parent, p, objs, h) {
       x.strokeStyle = '#fff'; x.lineWidth = 9; x.lineCap = 'round';
       for (let k = 0; k < 3; k++) { x.beginPath(); for (let t = 0; t < 1; t += .05) { const a = k * 2.09 + t * 3.5, r = 8 + t * 50; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.stroke(); }
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const m = new THREE.Mesh(new THREE.CircleGeometry(SPIN_R, 28), new THREE.MeshBasicMaterial({ map: tex }));
-      m.rotation.x = -Math.PI / 2; m.position.set(o.x, .04, o.z); group.add(m);
-      spins.push({ o, m });
+      tex.center.set(.5, .5);
+      group.add(h.decal(new THREE.CircleGeometry(SPIN_R, 28), new THREE.MeshBasicMaterial({ map: tex }), o.x, o.z, 0, .08, o._b + 1));
+      spins.push({ o, tex });
     }
     if (o.t === 'hammer') {
       const n = nearestOnPath(path, o.x, o.z), w = n.w / 2 + 1.5;
       const cx = Math.cos(n.h), cz = -Math.sin(n.h); // quer zur Fahrtrichtung
-      const g = new THREE.Group(); g.position.set(o.x, 0, o.z); g.rotation.y = n.h;
+      const g = new THREE.Group(); g.position.set(o.x, o._b, o.z); g.rotation.y = n.h;
       const postM = lam(0x6b4a1e);
       for (const s of [-1, 1]) { const pst = new THREE.Mesh(new THREE.BoxGeometry(.5, 6.6, .5), postM); pst.position.set(s * w, 3.3, 0); g.add(pst); }
       const beam = new THREE.Mesh(new THREE.BoxGeometry(w * 2 + .5, .5, .5), postM); beam.position.y = 6.5; g.add(beam);
@@ -81,14 +90,14 @@ export function buildFeatures(parent, p, objs, h) {
     if (o.t === 'coin') {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, .14, 16), new THREE.MeshLambertMaterial({ color: 0xffd23a, emissive: 0x6b4a00 }));
       m.rotation.x = Math.PI / 2;
-      const g = new THREE.Group(); g.add(m); g.position.set(o.x, 1, o.z); group.add(g);
+      const g = new THREE.Group(); g.add(m); g.position.set(o.x, o._b + 1, o.z); group.add(g);
       coins.push({ o, g, t: 0 });
     }
   }
   for (const pp of portalPairs(objs)) {
     const n = nearestOnPath(path, pp.o.x, pp.o.z);
     const col = PORTAL_COLORS[pp.pair % PORTAL_COLORS.length];
-    const g = new THREE.Group(); g.position.set(pp.o.x, 0, pp.o.z); g.rotation.y = n.h;
+    const g = new THREE.Group(); g.position.set(pp.o.x, base(pp.o), pp.o.z); g.rotation.y = n.h;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(PORTAL_R, .3, 8, 28), basic(col)); ring.position.y = PORTAL_R + .2; g.add(ring);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(PORTAL_R - .2, 28), basic(col, pp.other ? .45 : .15)); disc.position.y = PORTAL_R + .2; disc.material.side = THREE.DoubleSide; g.add(disc);
     group.add(g);
@@ -99,7 +108,7 @@ export function buildFeatures(parent, p, objs, h) {
 // Jedes Bild: Animationen
 export function animateFeatures(dt) {
   T += dt;
-  for (const s of spins) s.m.rotation.z = -T * 3;
+  for (const s of spins) s.tex.rotation = T * 3;
   for (const hm of hammers) { hm.ang = 1.05 * Math.sin(T * 1.6 + hm.ph); hm.piv.rotation.z = hm.ang; }
   for (const c of coins) { if (c.t > 0) { c.t -= dt; c.g.visible = c.t <= 0; } c.g.rotation.y = T * 3; }
   for (const tr of tramps) { tr.sq = Math.max(0, tr.sq - dt * 3); tr.g.scale.y = 1 - tr.sq * .5; }
@@ -109,7 +118,7 @@ export function animateFeatures(dt) {
 // Wirkung auf ein Kart (Spieler oder Gegner). Liefert Faktoren für Tempo, Grip und Lenkung.
 export function affect(r, dt) {
   const m = { cap: 1, grip: 1, steer: 1 };
-  const low = r.y < .5;
+  const gy = r.gy ?? 0, low = r.y - gy < .5;
   for (const z of zones) {
     if (!low || (r.x - z.o.x) ** 2 + (r.z - z.o.z) ** 2 > z.r * z.r) continue;
     if (z.o.t === 'ice') { m.grip = .12; m.steer = .7; }
@@ -119,7 +128,7 @@ export function affect(r, dt) {
     if (low && (r.x - s.o.x) ** 2 + (r.z - s.o.z) ** 2 < SPIN_R * SPIN_R) { r.h -= 4.5 * dt; m.cap = Math.min(m.cap, .8); }
   }
   for (const tr of tramps) {
-    if (r.grounded && r.y < .6 && (r.x - tr.o.x) ** 2 + (r.z - tr.o.z) ** 2 < TRAMP_R * TRAMP_R) {
+    if (r.grounded && Math.abs(r.y - tr.o._b) < .6 && (r.x - tr.o.x) ** 2 + (r.z - tr.o.z) ** 2 < TRAMP_R * TRAMP_R) {
       r.grounded = false; r.flight = true; r.vy = 16; r.tricked = false; r.trick = 0; tr.sq = 1;
       if (r.drifting) { r.drifting = false; r.charge = 0; }
       if (r.isPlayer) hooks.msg('Hui!');
@@ -128,10 +137,10 @@ export function affect(r, dt) {
   if (!(r.portalCd > 0)) {
     for (const p of portals) {
       if (!p.other) continue;
-      if ((r.x - p.o.x) ** 2 + (r.z - p.o.z) ** 2 < PORTAL_R * PORTAL_R && r.y < PORTAL_R * 2) {
+      if ((r.x - p.o.x) ** 2 + (r.z - p.o.z) ** 2 < PORTAL_R * PORTAL_R && Math.abs(r.y - p.g.position.y - 1) < PORTAL_R * 1.5) {
         const q = portals.find(x => x.o === p.other);
         const fx = Math.sin(q.h), fz = Math.cos(q.h), sp = Math.max(8, Math.abs(r.speed));
-        r.x = q.o.x + fx * 3; r.z = q.o.z + fz * 3; r.h = q.h; r.vx = fx * sp; r.vz = fz * sp; r.speed = sp;
+        r.x = q.o.x + fx * 3; r.z = q.o.z + fz * 3; r.h = q.h; r.y = hooks.groundY(r.x, r.z, q.g.position.y + 2); r.vyG = 0; r.vy = 0; r.grounded = true; r.vx = fx * sp; r.vz = fz * sp; r.speed = sp;
         r.portalCd = 1; r.teleported = true;
         hooks.portal(r, q.col);
         break;
@@ -141,14 +150,14 @@ export function affect(r, dt) {
   for (const hm of hammers) {
     const hx = hm.o.x + hm.cx * Math.sin(hm.ang) * 5.4, hz = hm.o.z + hm.cz * Math.sin(hm.ang) * 5.4;
     const hy = 6.4 - Math.cos(hm.ang) * 5.4;
-    if (hy < 2.4 && (r.x - hx) ** 2 + (r.z - hz) ** 2 < 2.6 && r.y < 2) {
+    if (hy < 2.4 && (r.x - hx) ** 2 + (r.z - hz) ** 2 < 2.6 && r.y - hm.o._b < 2) {
       const res = spinOut(r);
       if (res === 'hit') { const dir = Math.sign(Math.cos(T * 1.6 + hm.ph)) || 1; r.vx += hm.cx * dir * 14; r.vz += hm.cz * dir * 14; }
       if (res !== 'already') hooks.hammer(r, res);
     }
   }
   for (const c of coins) {
-    if (c.t <= 0 && (r.x - c.o.x) ** 2 + (r.z - c.o.z) ** 2 < 2.6 && Math.abs(r.y + .6 - 1) < 1.6) {
+    if (c.t <= 0 && (r.x - c.o.x) ** 2 + (r.z - c.o.z) ** 2 < 2.6 && Math.abs(r.y + .6 - 1 - c.o._b) < 1.6) {
       c.t = 8; c.g.visible = false;
       r.coins = Math.min(COIN_MAX, (r.coins || 0) + 1);
       hooks.coin(r, c.g.position);

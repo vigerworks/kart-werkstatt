@@ -105,7 +105,7 @@ function targetAhead(r, racers) {
 
 function add(type, owner, x, z, vx, vz, life) {
   const m = G[type].clone(); scene.add(m);
-  const o = { type, owner, x, z, y: hooks.groundAt(x, z).y + (type === 'rocket' ? 1.1 : type === 'ball' ? .55 : .15), vx, vz, life, age: 0, m };
+  const o = { type, owner, x, z, y: hooks.groundAt(x, z, owner.y + 1).y + (type === 'rocket' ? 1.1 : type === 'ball' ? .55 : .15), vx, vz, life, age: 0, m };
   objs.push(o);
   if (objs.length > 40) { const old = objs.shift(); scene.remove(old.m); }
   place(o);
@@ -146,9 +146,9 @@ export function updateItems(dt, racers) {
       if (Math.abs(o.x) > 147) { o.x = Math.sign(o.x) * 147; o.vx *= -1; }
       if (Math.abs(o.z) > 147) { o.z = Math.sign(o.z) * 147; o.vz *= -1; }
       for (const c of hooks.colliders()) { const dx = o.x - c.x, dz = o.z - c.z, rr = c.r + .6; if (dx * dx + dz * dz < rr * rr) { const d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, dot = o.vx * nx + o.vz * nz; o.vx -= 2 * dot * nx; o.vz -= 2 * dot * nz; o.x = c.x + nx * rr; o.z = c.z + nz * rr; } }
-      o.y = hooks.groundAt(o.x, o.z).y + .55;
+      o.y = hooks.groundAt(o.x, o.z, o.y + .6).y + .55;
     }
-    if (o.type === 'rocket') o.y += ((hooks.groundAt(o.x, o.z).y + 1.1) - o.y) * Math.min(1, dt * 6);
+    if (o.type === 'rocket') o.y += ((hooks.groundAt(o.x, o.z, o.y + 1).y + 1.1) - o.y) * Math.min(1, dt * 6);
     place(o);
     // Treffer
     let hit = false;

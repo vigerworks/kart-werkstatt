@@ -1,7 +1,8 @@
 // Streckendaten: aus Kontrollpunkten [x, z, breite] wird eine geschlossene Kurve (Catmull-Rom),
 // daraus Bodentextur, Straßenmaske, Startposition und Objekte.
 export const WORLD = 300, HALF = 150, ROAD_W = 16, SEG = 24, LIMIT = 135;
-export const W_MIN = 10, W_MAX = 28;
+export const W_MIN = 10, W_MAX = 28, H_MIN = -6, H_MAX = 24;
+export const LANDS = { flat: 'flach', hills: 'hügelig', mountains: 'bergig' };
 
 // Objektarten: Kurzcode für Teilen-Codes, Kollisionsradius (0 = keine Kollision)
 export const OBJ_TYPES = ['boost', 'item', 'tree', 'cone', 'rock', 'ramp', 'tramp', 'portal', 'ice', 'mud', 'spin', 'hammer', 'coin'];
@@ -30,18 +31,28 @@ export const RAMP = {
 export const DEFAULT_CTRL = [[-110,-20],[-95,-90],[0,-112],[90,-98],[122,-35],[85,18],[35,2],[5,40],[50,88],[5,122],[-80,108],[-122,50]];
 
 const wOf = p => (p[2] ?? ROAD_W);
+const angD = (a, b) => ((a - b + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 
 export function buildPath(ctrl) {
   const out = [], n = ctrl.length;
   for (let i = 0; i < n; i++) {
     const p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
-    const w1 = wOf(p1), w2 = wOf(p2);
+    const w1 = wOf(p1), w2 = wOf(p2), b1 = p1[4] || 0, b2 = p2[4] || 0;
+    const H = [p0, p1, p2, p3].map(p => p[3] || 0);
     for (let j = 0; j < SEG; j++) {
-      const t = j / SEG, t2 = t * t, t3 = t2 * t;
+      const t = j / SEG, t2 = t * t, t3 = t2 * t, sm = 3 * t2 - 2 * t3;
       const f = c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3);
-      out.push([f(0), f(1), w1 + (w2 - w1) * (3 * t2 - 2 * t3)]);
+      const h = 0.5 * (2 * H[1] + (-H[0] + H[2]) * t + (2 * H[0] - 5 * H[1] + 4 * H[2] - H[3]) * t2 + (-H[0] + 3 * H[1] - 3 * H[2] + H[3]) * t3);
+      out.push([f(0), f(1), w1 + (w2 - w1) * sm, h, b1 + (b2 - b1) * sm]);
     }
   }
+  // Steilkurven: Neigungswinkel aus der Krümmung (nach innen geneigt), nur wo eingeschaltet
+  const m = out.length, hd = i => { const a = out[(i + m) % m], b = out[(i + 1 + m) % m]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
+  const raw = out.map((p, i) => {
+    const a = out[(i - 3 + m) % m], b = out[(i + 3) % m], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return Math.max(-.42, Math.min(.42, angD(hd(i + 2), hd(i - 3)) / d * 16)) * p[4];
+  });
+  out.forEach((p, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += raw[(i + k + m) % m]; p[4] = s / 7; });
   return out;
 }
 
@@ -57,11 +68,12 @@ export function hashCtrl(ctrl) {
 }
 
 // Straße abschnittsweise zeichnen (damit die Breite variieren kann)
-function strokeSegments(ctx, path, scale, extra, dash) {
+function strokeSegments(ctx, path, scale, extra, dash, band = null) {
   const n = path.length;
   let acc = 0;
   for (let i = 0; i < n; i++) {
     const a = path[i], b = path[(i + 1) % n];
+    if (band !== null && Math.round(a[3] / 3) !== band) { acc += Math.hypot(b[0] - a[0], b[1] - a[1]); continue; }
     ctx.lineWidth = (a[2] + extra) * scale;
     if (dash) ctx.lineDashOffset = acc * scale;
     ctx.beginPath();
@@ -80,10 +92,10 @@ function strokeCenter(ctx, path, scale) {
 }
 
 // Zeichnet Wiese + Straße. Koordinatenursprung = Ecke (-HALF,-HALF) der Welt.
-export function drawTrack(ctx, path, scale, detail, rnd = Math.random) {
+export function drawTrack(ctx, path, scale, detail, rnd = Math.random, bg = true) {
   const S = WORLD * scale, toPx = v => (v + HALF) * scale;
   ctx.fillStyle = '#5fae4a';
-  ctx.fillRect(0, 0, S, S);
+  if (bg) ctx.fillRect(0, 0, S, S);
   if (detail) {
     for (let i = 0; i < 9000; i++) {
       ctx.fillStyle = rnd() < .5 ? 'rgba(40,110,40,.25)' : 'rgba(150,205,95,.22)';
@@ -92,9 +104,15 @@ export function drawTrack(ctx, path, scale, detail, rnd = Math.random) {
     }
   }
   ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.strokeStyle = '#ffffff'; strokeSegments(ctx, path, scale, 1.8, false);
-  ctx.lineCap = 'butt'; ctx.setLineDash([2.2 * scale, 2.2 * scale]); ctx.strokeStyle = '#d8312b'; strokeSegments(ctx, path, scale, 1.8, true); ctx.setLineDash([]); ctx.lineCap = 'round';
-  ctx.strokeStyle = '#575a61'; strokeSegments(ctx, path, scale, 0, false);
+  // in Höhenbändern zeichnen, damit Brücken über der unteren Straße liegen
+  const bands = [...new Set(path.map(p => Math.round(p[3] / 3)))].sort((a, b) => a - b);
+  for (const bd of bands) {
+    const B = bands.length > 1 ? bd : null;
+    if (B !== null) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; strokeSegments(ctx, path, scale, 3.5, false, B); }
+    ctx.strokeStyle = '#ffffff'; strokeSegments(ctx, path, scale, 1.8, false, B);
+    ctx.lineCap = 'butt'; ctx.setLineDash([2.2 * scale, 2.2 * scale]); ctx.strokeStyle = '#d8312b'; strokeSegments(ctx, path, scale, 1.8, true, B); ctx.setLineDash([]); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#575a61'; strokeSegments(ctx, path, scale, 0, false, B);
+  }
   if (detail) {
     for (let i = 0; i < 6000; i++) {
       ctx.fillStyle = rnd() < .5 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.04)';
@@ -131,6 +149,9 @@ export function buildMask(path) {
   };
 }
 
+// Ab diesem Höhenunterschied wird eine Kreuzung zur Brücke
+export const BRIDGE_DH = 5;
+
 export function trackLength(path) {
   let l = 0;
   for (let i = 0; i < path.length; i++) {
@@ -146,7 +167,7 @@ export function overlaps(path) {
   for (let i = 0; i < n; i += 2) for (let j = i + gap; j < n; j += 2) {
     if (n - j + i < gap) continue;
     const dx = path[i][0] - path[j][0], dz = path[i][1] - path[j][1], lim = (path[i][2] + path[j][2]) / 2 * 0.95;
-    if (dx * dx + dz * dz < lim * lim) return true;
+    if (dx * dx + dz * dz < lim * lim && Math.abs(path[i][3] - path[j][3]) < BRIDGE_DH) return true;
   }
   return false;
 }
@@ -162,7 +183,7 @@ export function nearestOnPath(path, x, z) {
 // Start ein Stück vor der Startlinie, Blick Richtung Linie
 export function startInfo(path) {
   const a = path[path.length - 4], b = path[0];
-  return { x: a[0], z: a[1], h: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+  return { x: a[0], z: a[1], y: a[3], h: Math.atan2(b[0] - a[0], b[1] - a[1]) };
 }
 
 // Reihe von Item-Boxen quer zur Straße an Pfad-Index i
@@ -182,7 +203,10 @@ export function defaultObjects(ctrl) {
 
 // Ältere Strecken auf das aktuelle Format bringen
 export function normalizeTrack(t) {
-  t.ctrl = t.ctrl.map(p => [p[0], p[1], Math.max(W_MIN, Math.min(W_MAX, p[2] ?? ROAD_W))]);
+  t.ctrl = t.ctrl.map(p => [p[0], p[1], Math.max(W_MIN, Math.min(W_MAX, p[2] ?? ROAD_W)), Math.max(H_MIN, Math.min(H_MAX, Math.round(+p[3] || 0))), p[4] ? 1 : 0]);
+  if (!LANDS[t.land]) t.land = 'flat';
+  if (!Array.isArray(t.terra)) t.terra = [];
+  t.terra = t.terra.filter(s => Array.isArray(s) && s.length >= 5 && s.every(isFinite)).slice(-600);
   if (!Array.isArray(t.objects)) t.objects = defaultObjects(t.ctrl);
   t.objects = t.objects.filter(o => OBJ[o.t]);
   t.objects.forEach(o => { if (o.t === 'ramp') o.s = RAMP[o.s] ? +o.s : 2; else delete o.s; });
@@ -196,7 +220,7 @@ export function randomCtrl(rnd = Math.random) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + (rnd() - .5) * 0.35;
     const r = 55 + rnd() * 70;
-    pts.push([Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), ROAD_W]);
+    pts.push([Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), ROAD_W, Math.round(Math.max(0, Math.sin(a * 2 + rnd() * 6) * 6)), 0]);
   }
   return pts;
 }

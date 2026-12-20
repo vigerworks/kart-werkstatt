@@ -1,5 +1,6 @@
 // Strecken-Editor (E1 + E2): Draufsicht, Punkte, Straßenbreite, Objekte, Start und Richtung
-import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
+import { computeTerrain, WATER_Y } from './terrain.js';
+import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, H_MIN, H_MAX, LANDS, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
 import { portalPairs, PORTAL_COLORS, ICE_R, MUD_R, SPIN_R, TRAMP_R, PORTAL_R } from './features.js';
 import { openShare, closeShare, shareOpen } from './share.js';
 import { loadTracks, getTrack, upsertTrack, deleteTrack, newId, encodeTrack, decodeTrack, setLastTrackId } from './storage.js';
@@ -20,6 +21,7 @@ const HINTS = {
   spin: ['<b>Klick auf Straße</b> – Drehkreisel setzen', 'Wirbelt jedes Kart herum', '<b>Rechtsklick</b> – entfernen'],
   hammer: ['<b>Klick auf Straße</b> – Pendelhammer setzen', 'Schwingt quer über die Straße – Treffer schleudert weg', '<b>Rechtsklick</b> – entfernen'],
   coin: ['<b>Klick auf Straße</b> – Reihe aus 4 Münzen', '<b>Klick daneben</b> – einzelne Münze', 'Jede Münze macht etwas schneller (max. 10)', '<b>Rechtsklick</b> – entfernen'],
+  terra: ['<b>Ziehen</b> – Gelände formen', 'Hügel, Senke oder Glätten und Pinselgröße unten wählen', 'Unter Wasser-Höhe entsteht ein See (blau)', 'Wer ins Wasser fällt, wird zurückgesetzt'],
   ramp: ['<b>Klick auf Straße</b> – Rampe setzen', 'Größe unten wählen (gilt auch für die markierte Rampe)', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen', 'In der Luft <b>Shift</b> = Trick + Boost'],
   erase: ['<b>Klick auf Objekt</b> – entfernen', 'Punkte löschst du im Modus „Strecke“'],
 };
@@ -27,6 +29,7 @@ const HINTS = {
 let cv, ctx, dpr = 1, scale = 1, offX = 0, offY = 0;
 let track = null, path = [], mode = 'points';
 let dragP = -1, dragO = -1, hover = null, sel = -1, selObj = -1, rampSize = 2;
+let terra = null, hmCanvas = null, terraT = 0, brush = 'hill', brushSize = 14, lastStamp = null, painting = false;
 let undo = [], delArmed = false, msgTimer = 0, cb = {};
 
 export function initEditor(callbacks) {
@@ -48,11 +51,15 @@ export function initEditor(callbacks) {
     if (e.code === 'Escape') { if (shareOpen()) closeShare(); else cb.back(); }
   });
 
-  $('ed-tools').innerHTML = [['points', 'Strecke'], ['boost', 'Boost-Feld'], ['item', 'Item-Box'], ['tree', 'Baum'], ['cone', 'Hütchen'], ['rock', 'Felsen'], ['ramp', 'Rampe'], ['tramp', 'Trampolin'], ['portal', 'Portal'], ['ice', 'Eis'], ['mud', 'Schlamm'], ['spin', 'Kreisel'], ['hammer', 'Hammer'], ['coin', 'Münzen'], ['erase', 'Radierer']]
+  $('ed-tools').innerHTML = [['points', 'Strecke'], ['boost', 'Boost-Feld'], ['item', 'Item-Box'], ['tree', 'Baum'], ['cone', 'Hütchen'], ['rock', 'Felsen'], ['ramp', 'Rampe'], ['tramp', 'Trampolin'], ['portal', 'Portal'], ['ice', 'Eis'], ['mud', 'Schlamm'], ['spin', 'Kreisel'], ['hammer', 'Hammer'], ['coin', 'Münzen'], ['terra', 'Gelände'], ['erase', 'Radierer']]
     .map(([m, l]) => `<button class="tool" data-m="${m}"><i class="ic ic-${m}"></i>${l}</button>`).join('')
+    + `<div class="rsz" id="ed-tb" hidden><button data-b="hill">Hügel</button><button data-b="dip">Senke</button><button data-b="flat">Glätten</button></div><div class="rsz" id="ed-tsz" hidden><button data-z="8">S</button><button data-z="14">M</button><button data-z="22">L</button><button data-clear="1">Alles zurück</button></div>`
     + `<div class="rsz" id="ed-rs" hidden>${Object.entries(RAMP).map(([k, r]) => `<button data-s="${k}">${r.l}</button>`).join('')}</div>`;
   $('ed-tools').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.b) { brush = b.dataset.b; updateRampUI(); return; }
+    if (b.dataset.z) { brushSize = +b.dataset.z; updateRampUI(); return; }
+    if (b.dataset.clear) { if (!track.terra.length) return; pushUndo(); track.terra = []; save(); rebuild(); msg('Gelände zurückgesetzt.'); return; }
     if (b.dataset.s) {
       rampSize = +b.dataset.s; updateRampUI();
       const o = track.objects[selObj];
@@ -75,6 +82,11 @@ export function initEditor(callbacks) {
     sel = -1; save(); rebuild(); msg('Fahrtrichtung umgedreht.');
   });
   $('ed-laps').addEventListener('change', e => { pushUndo(); track.laps = +e.target.value; save(); });
+  $('ed-land').addEventListener('change', e => { pushUndo(); track.land = e.target.value; save(); rebuild(); });
+  $('pt-h').addEventListener('pointerdown', () => pushUndo());
+  $('pt-h').addEventListener('keydown', () => pushUndo());
+  $('pt-h').addEventListener('input', e => { if (sel < 0) return; track.ctrl[sel][3] = +e.target.value; save(); rebuild(); });
+  $('pt-bank').addEventListener('change', e => { if (sel < 0) return; pushUndo(); track.ctrl[sel][4] = e.target.checked ? 1 : 0; save(); rebuild(); });
   $('ed-forest').addEventListener('change', e => { pushUndo(); track.forest = e.target.checked; save(); draw(); });
   $('ed-test').addEventListener('click', () => cb.test(clone(track)));
   $('ed-back').addEventListener('click', () => cb.back());
@@ -114,11 +126,15 @@ function setMode(m) {
   $('ed-hint').innerHTML = HINTS[m].map(h => `<div>${h}</div>`).join('') + '<div><b>Strg + Z</b> – rückgängig</div>';
   if (m !== 'points') sel = -1;
   selObj = -1;
-  $('ed-rs').hidden = m !== 'ramp'; updateRampUI();
+  $('ed-rs').hidden = m !== 'ramp'; $('ed-tb').hidden = $('ed-tsz').hidden = m !== 'terra'; updateRampUI();
   updatePanel(); draw();
 }
 
-function updateRampUI() { [...$('ed-rs').children].forEach(b => b.classList.toggle('on', +b.dataset.s === rampSize)); }
+function updateRampUI() {
+  [...$('ed-rs').children].forEach(b => b.classList.toggle('on', +b.dataset.s === rampSize));
+  [...$('ed-tb').children].forEach(b => b.classList.toggle('on', b.dataset.b === brush));
+  [...$('ed-tsz').children].forEach(b => b.classList.toggle('on', +b.dataset.z === brushSize));
+}
 
 function open(id) {
   track = clone(getTrack(id));
@@ -128,6 +144,7 @@ function open(id) {
   $('ed-name').value = track.name;
   $('ed-forest').checked = track.forest;
   $('ed-laps').value = track.laps;
+  $('ed-land').value = track.land;
   fillList();
   rebuild();
 }
@@ -143,7 +160,7 @@ function fillList() {
 }
 
 function create(name, ctrl, objects, forest = true) {
-  const t = { id: newId(), name, ctrl, objects, forest, laps: track?.laps || 3 };
+  const t = { id: newId(), name, ctrl, objects, forest, laps: track?.laps || 3, land: track?.land || 'flat', terra: [] };
   upsertTrack(t);
   open(t.id);
   draw();
@@ -163,8 +180,9 @@ function rebuild() {
   const len = trackLength(path), ov = overlaps(path);
   const cnt = t => track.objects.filter(o => o.t === t).length;
   $('ed-info').textContent = `Länge: ${Math.round(len)} m · ${track.ctrl.length} Punkte · ${cnt('boost')} Boost · ${cnt('item')} Item-Boxen · ${track.objects.length} Objekte`;
-  $('ed-warn').textContent = ov ? 'Achtung: Die Strecke überschneidet sich – das kann beim Fahren seltsam wirken.' : '';
+  $('ed-warn').textContent = ov ? 'Achtung: Die Strecke überschneidet sich auf gleicher Höhe – für eine Brücke einen Teil mindestens 5 m höher legen.' : '';
   updatePanel();
+  updateTerrain();
   draw();
 }
 
@@ -176,6 +194,29 @@ function updatePanel() {
   $('pt-w').value = track.ctrl[sel][2];
   $('pt-wv').textContent = track.ctrl[sel][2] + ' m';
   $('pt-start').disabled = sel === 0;
+  $('pt-h').value = track.ctrl[sel][3] || 0;
+  $('pt-hv').textContent = (track.ctrl[sel][3] || 0) + ' m';
+  $('pt-bank').checked = !!track.ctrl[sel][4];
+}
+
+// Höhenkarte für die Draufsicht (grob, schnell)
+function updateTerrain() {
+  terra = computeTerrain(track, path, 64);
+  const N = terra.N, W = N + 1;
+  if (!hmCanvas) { hmCanvas = document.createElement('canvas'); }
+  hmCanvas.width = hmCanvas.height = W;
+  const c = hmCanvas.getContext('2d'), img = c.createImageData(W, W);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const h = terra.data[j * W + i], k = (j * W + i) * 4;
+    let r, g, b;
+    if (h < WATER_Y) { r = 60; g = 140; b = 214; }
+    else if (h < 1) { r = 95; g = 174; b = 74; }
+    else if (h < 12) { const t = (h - 1) / 11; r = 95 + t * 80; g = 174 - t * 40; b = 74 + t * 10; }
+    else { const t = Math.min(1, (h - 12) / 14); r = 175 + t * 50; g = 134 + t * 80; b = 84 + t * 120; }
+    const contour = Math.abs(h % 3) < .35 && h > WATER_Y ? .82 : 1;
+    img.data[k] = r * contour; img.data[k + 1] = g * contour; img.data[k + 2] = b * contour; img.data[k + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
 }
 
 function setWidth(i, w, withUndo) {
@@ -186,13 +227,14 @@ function setWidth(i, w, withUndo) {
 }
 
 function pushUndo() {
-  undo.push(JSON.stringify({ c: track.ctrl, o: track.objects, f: track.forest, l: track.laps }));
+  undo.push(JSON.stringify({ c: track.ctrl, o: track.objects, f: track.forest, l: track.laps, la: track.land, t: track.terra }));
   if (undo.length > 80) undo.shift();
 }
 function doUndo() {
   if (!undo.length) { msg('Nichts mehr rückgängig zu machen.'); return; }
   const s = JSON.parse(undo.pop());
-  track.ctrl = s.c; track.objects = s.o; track.forest = s.f; track.laps = s.l || 3;
+  track.ctrl = s.c; track.objects = s.o; track.forest = s.f; track.laps = s.l || 3; track.land = s.la || 'flat'; track.terra = s.t || [];
+  $('ed-land').value = track.land;
   $('ed-forest').checked = track.forest; $('ed-laps').value = track.laps;
   sel = -1; save(); rebuild();
 }
@@ -254,6 +296,7 @@ function onDown(e) {
     return;
   }
   if (mode === 'erase') { if (oi >= 0) removeObj(oi); return; }
+  if (mode === 'terra') { pushUndo(); painting = true; lastStamp = null; stamp(x, z); cv.setPointerCapture(e.pointerId); return; }
 
   if (mode === 'points') {
     if (pi >= 0) { pushUndo(); dragP = pi; sel = pi; }
@@ -262,7 +305,8 @@ function onDown(e) {
       if (n.d < n.w / 2 + 3) {
         pushUndo();
         const ci = Math.floor(n.i / SEG) + 1, wid = track.ctrl[ci - 1][2];
-        track.ctrl.splice(ci, 0, [Math.round(x), Math.round(z), wid]);
+        const hp = track.ctrl[ci - 1][3] || 0, hn = track.ctrl[ci % track.ctrl.length][3] || 0;
+        track.ctrl.splice(ci, 0, [Math.round(x), Math.round(z), wid, Math.round((hp + hn) / 2), 0]);
         dragP = ci; sel = ci;
         rebuild();
       } else { sel = -1; updatePanel(); draw(); return; }
@@ -284,7 +328,17 @@ function onDown(e) {
   cv.setPointerCapture(e.pointerId);
   updatePanel(); draw();
 }
+function stamp(x, z) {
+  if (lastStamp && Math.hypot(x - lastStamp[0], z - lastStamp[1]) < brushSize * .35) return;
+  lastStamp = [x, z];
+  if (track.terra.length >= 600) { msg('Maximale Anzahl Pinselstriche erreicht – „Alles zurück“ oder Rückgängig nutzen.'); return; }
+  track.terra.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, brushSize, brush === 'hill' ? 1.4 : brush === 'dip' ? -1.4 : 0, brush === 'flat' ? 1 : 0]);
+  const now = performance.now();
+  if (now - terraT > 120) { terraT = now; updateTerrain(); draw(); }
+}
+
 function onMove(e) {
+  if (painting) { const w = toWorld(e); stamp(clamp(w[0]), clamp(w[1])); return; }
   if (dragP >= 0) {
     const w = toWorld(e);
     track.ctrl[dragP][0] = Math.round(clamp(w[0])); track.ctrl[dragP][1] = Math.round(clamp(w[1]));
@@ -305,6 +359,7 @@ function onMove(e) {
   }
 }
 function onUp() {
+  if (painting) { painting = false; save(); updateTerrain(); draw(); return; }
   if (dragP >= 0 || dragO >= 0) {
     if (dragO >= 0 && /^(boost|ramp|portal|spin|hammer)$/.test(track.objects[dragO]?.t)) {
       const o = track.objects[dragO], n = nearestOnPath(path, o.x, o.z);
@@ -390,7 +445,8 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#244a2a'; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(offX, offY);
-  drawTrack(ctx, path, scale, false);
+  if (hmCanvas) { ctx.imageSmoothingEnabled = true; ctx.drawImage(hmCanvas, 0, 0, WORLD * scale, WORLD * scale); }
+  drawTrack(ctx, path, scale, false, Math.random, !hmCanvas);
   ctx.lineWidth = 3; ctx.strokeStyle = '#e23b2e'; ctx.strokeRect(0, 0, WORLD * scale, WORLD * scale);
   ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)';
   ctx.strokeRect((HALF - LIMIT) * scale, (HALF - LIMIT) * scale, LIMIT * 2 * scale, LIMIT * 2 * scale);
@@ -421,6 +477,7 @@ function draw() {
     ctx.fillStyle = i === 0 ? '#2fbf4a' : i === sel ? '#ff8a00' : '#ffd84a'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = hover === 'p' + i ? '#fff' : '#1a1a1a'; ctx.stroke();
     if (!faded) { ctx.fillStyle = '#1a1a1a'; ctx.fillText(i === 0 ? 'S' : String(i + 1), x, y + 1); }
+    if (!faded && (p[3] || p[4])) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 3; const t = (p[3] ? (p[3] > 0 ? '+' : '') + p[3] + ' m' : '') + (p[4] ? ' ⟋' : ''); ctx.strokeText(t, x, y - 16); ctx.fillText(t, x, y - 16); }
   });
   ctx.globalAlpha = 1;
 }

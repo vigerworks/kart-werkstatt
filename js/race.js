@@ -98,7 +98,7 @@ function track(x, z, full) {
 
 export function respawnPoint(K) {
   const i = track(K.x, K.z, false), a = path[i], b = path[(i + 2) % n];
-  return { x: a[0], z: a[1], h: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+  return { x: a[0], z: a[1], y: a[3], h: Math.atan2(b[0] - a[0], b[1] - a[1]) };
 }
 
 export function tickRace(dt, K, gasHeld) {

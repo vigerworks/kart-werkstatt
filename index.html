@@ -62,6 +62,7 @@
     <button class="btn" id="ed-undo">Rückgängig</button>
     <button class="btn" id="ed-rev">Richtung umdrehen</button>
     <label class="chk"><input type="checkbox" id="ed-forest"> Wald</label>
+    <label class="chk">Landschaft <select id="ed-land" aria-label="Landschaft"><option value="flat">flach</option><option value="hills">hügelig</option><option value="mountains">bergig</option></select></label>
     <label class="chk">Runden <select id="ed-laps" aria-label="Anzahl Runden"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
     <button class="btn" id="ed-share">Teilen-Code</button>
     <span class="sp"></span>
@@ -75,6 +76,9 @@
     <b id="pt-title">Punkt</b>
     <label for="pt-w">Straßenbreite <span id="pt-wv"></span></label>
     <input id="pt-w" type="range" min="10" max="28" step="1">
+    <label for="pt-h">Höhe <span id="pt-hv"></span></label>
+    <input id="pt-h" type="range" min="-6" max="24" step="1">
+    <label class="chk"><input type="checkbox" id="pt-bank"> Steilkurve (neigt sich nach innen)</label>
     <div class="row"><button class="btn" id="pt-start">Start hier</button><button class="btn warn" id="pt-del">Punkt löschen</button></div>
   </div>
   <div class="ebot"><span id="ed-info"></span><span id="ed-warn"></span><span id="ed-msg"></span></div>
