@@ -23,6 +23,7 @@ Nach dem ersten Start funktioniert das Spiel auch ohne Internet. Gibt es eine ne
 | E | Item benutzen (S + E: Bowlingkugel nach hinten) |
 | C | Kamera nah / weit |
 | R | Zurück auf die Strecke |
+| M | Übersichtskarte ein / aus |
 | H | Hilfe ein / aus |
 | Esc | Zurück |
 

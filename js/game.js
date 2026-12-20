@@ -19,6 +19,7 @@ let P = physics(calcStats(normalizeKart({}), normalizeDriver({})));
 let renderer, scene, camera, container, kart, shadow, padTex;
 let active = false, started = false, onExit = null, lastRun = null, camMode = 0, helpOn = true;
 let TER = null, roadAt = () => null, grassTex = null;
+let mini = null, miniOn = true, miniT = 0;
 let trackGroup = null, onRoad = () => true, colliders = [], pads = [], items = [], cones = [], ramps = [], PATH = [], itemMat, rampTex, msgT = 0;
 const keys = {};
 const parts = [];
@@ -101,6 +102,7 @@ export function initGame(el) {
     if (e.code === 'KeyR') respawn();
     if (e.code === 'KeyE' && canDrive() && !(K.spinT > 0)) useItem(K, racers(), down('KeyS', 'ArrowDown'));
     if (e.code === 'KeyC') camMode ^= 1;
+    if (e.code === 'KeyM') { miniOn = !miniOn; $('minimap').hidden = !miniOn; }
     if (e.code === 'KeyH') { helpOn = !helpOn; $('help').style.display = helpOn ? 'block' : 'none'; }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
@@ -186,6 +188,7 @@ function loadTrack(track) {
   }
 
   onRoad = buildMask(PATH);
+  buildMinimap();
   buildFeatures(trackGroup, PATH, objs, {
     msg: showMsg, groundY: (x, z, y) => groundAt(x, z, y).y, decal: makeDecal,
     splash(r, c) { tmp.set(r.x, r.y + .3, r.z); spawn(tmp, c, 4, 2.5, .4); },
@@ -329,6 +332,48 @@ function makeDecal(geo, mat, cx, cz, rotY, off = .05, yHint = 1e9) {
 }
 
 function racers() { return [K, ...opponents()]; }
+
+// ---------------- Übersichtskarte ----------------
+function buildMinimap() {
+  const cv = $('minimap'), S = cv.width;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of PATH) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+  const pad = 14, sc = (S - pad * 2) / Math.max(x1 - x0, z1 - z0, 40);
+  const ox = pad + ((S - pad * 2) - (x1 - x0) * sc) / 2 - x0 * sc, oz = pad + ((S - pad * 2) - (z1 - z0) * sc) / 2 - z0 * sc;
+  const bg = document.createElement('canvas'); bg.width = bg.height = S;
+  const c = bg.getContext('2d');
+  c.lineJoin = c.lineCap = 'round';
+  // Höhere Abschnitte zuletzt, damit Brücken oben liegen
+  const n = PATH.length, segs = [...Array(n).keys()].sort((a, b) => PATH[a][3] - PATH[b][3]);
+  for (const [w, col] of [[10, 'rgba(0,0,0,.55)'], [6, '#e8e8ea']]) {
+    c.lineWidth = w; c.strokeStyle = col;
+    for (const i of segs) { const a = PATH[i], b = PATH[(i + 1) % n]; c.beginPath(); c.moveTo(ox + a[0] * sc, oz + a[1] * sc); c.lineTo(ox + b[0] * sc, oz + b[1] * sc); c.stroke(); }
+  }
+  // Ziellinie
+  const s0 = PATH[0], s1 = PATH[2], ang = Math.atan2(s1[1] - s0[1], s1[0] - s0[0]);
+  c.save(); c.translate(ox + s0[0] * sc, oz + s0[1] * sc); c.rotate(ang);
+  for (let k = -2; k < 2; k++) { c.fillStyle = k % 2 ? '#111' : '#fff'; c.fillRect(-1.5, k * 2.5, 3, 2.5); c.fillStyle = k % 2 ? '#fff' : '#111'; c.fillRect(1.5, k * 2.5, 3, 2.5); }
+  c.restore();
+  mini = { bg, sc, ox, oz };
+}
+
+function drawMinimap(dt) {
+  if (!mini || !miniOn) return;
+  miniT += dt; if (miniT < 1 / 20) return; miniT = 0;
+  const cv = $('minimap'), c = cv.getContext('2d'), { sc, ox, oz } = mini;
+  c.clearRect(0, 0, cv.width, cv.height);
+  c.drawImage(mini.bg, 0, 0);
+  const dot = (x, z, r, fill, ring) => { c.beginPath(); c.arc(ox + x * sc, oz + z * sc, r, 0, 7); c.fillStyle = fill; c.fill(); c.lineWidth = 2; c.strokeStyle = ring; c.stroke(); };
+  const ops = opponents();
+  const lead = ops.length ? racers().reduce((b, r) => (r.prog > b.prog ? r : b)) : null;
+  for (const a of ops) dot(a.x, a.z, a === lead ? 5.5 : 4.5, a.kart.c1, a === lead ? '#ffd84a' : '#1a1a1a');
+  // Spieler: Pfeil in Fahrtrichtung
+  const px = ox + K.x * sc, pz = oz + K.z * sc;
+  c.save(); c.translate(px, pz); c.rotate(-K.h + Math.PI);
+  c.beginPath(); c.moveTo(0, -8); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.closePath();
+  c.fillStyle = '#ffd84a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#1a1a1a'; c.stroke();
+  c.restore();
+}
 
 let hudKey = '';
 function itemHud() {
@@ -591,6 +636,7 @@ function update(dt) {
   updateParts(dt);
   padTex.offset.y -= dt * 1.2;
   animateFeatures(dt);
+  drawMinimap(dt);
   $('coinhud').textContent = (K.coins || 0) + (K.coins >= COIN_MAX ? ' (voll)' : '');
 
   // Kamera
