@@ -1,5 +1,5 @@
 // Strecken-Editor (E1 + E2): Draufsicht, Punkte, Straßenbreite, Objekte, Start und Richtung
-import { computeTerrain, WATER_Y } from './terrain.js';
+import { computeTerrain, WATER_Y, isLake, heightColor } from './terrain.js';
 import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, H_MIN, H_MAX, LANDS, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
 import { portalPairs, PORTAL_COLORS, ICE_R, MUD_R, SPIN_R, TRAMP_R, PORTAL_R } from './features.js';
 import { openShare, closeShare, shareOpen } from './share.js';
@@ -209,7 +209,9 @@ function updateTerrain() {
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
     const h = terra.data[j * W + i], k = (j * W + i) * 4;
     let r, g, b;
-    if (h < WATER_Y) { r = 60; g = 140; b = 214; }
+    const lake = isLake(terra, -HALF + i * terra.S, -HALF + j * terra.S);
+    if (lake) { r = 60; g = 140; b = 214; }
+    else if (h < -.5) { r = 70; g = 120; b = 70; }
     else if (h < 1) { r = 95; g = 174; b = 74; }
     else if (h < 12) { const t = (h - 1) / 11; r = 95 + t * 80; g = 174 - t * 40; b = 74 + t * 10; }
     else { const t = Math.min(1, (h - 12) / 14); r = 175 + t * 50; g = 134 + t * 80; b = 84 + t * 120; }
@@ -446,7 +448,7 @@ function draw() {
   ctx.fillStyle = '#244a2a'; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(offX, offY);
   if (hmCanvas) { ctx.imageSmoothingEnabled = true; ctx.drawImage(hmCanvas, 0, 0, WORLD * scale, WORLD * scale); }
-  drawTrack(ctx, path, scale, false, Math.random, !hmCanvas);
+  drawTrack(ctx, path, scale, false, Math.random, !hmCanvas, path.some(p => Math.abs(p[3]) > .5) ? heightColor : null);
   ctx.lineWidth = 3; ctx.strokeStyle = '#e23b2e'; ctx.strokeRect(0, 0, WORLD * scale, WORLD * scale);
   ctx.setLineDash([6, 6]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)';
   ctx.strokeRect((HALF - LIMIT) * scale, (HALF - LIMIT) * scale, LIMIT * 2 * scale, LIMIT * 2 * scale);

@@ -231,3 +231,4 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .ic-terra{background:linear-gradient(160deg,#bfa27a 0 35%,#5fae4a 35% 70%,#3c8fd6 70%);clip-path:polygon(0 100%,30% 30%,50% 60%,75% 10%,100% 100%);border-radius:0}
 #minimap{position:fixed;right:16px;bottom:104px;width:200px;height:200px;background:rgba(10,20,35,.45);border-radius:16px;border:2px solid rgba(255,255,255,.35);pointer-events:none}
 @media (max-height:640px){#minimap{width:150px;height:150px;bottom:96px}}
+.hleg{display:inline-flex;align-items:center;gap:4px}.hleg i{display:inline-block;width:14px;height:10px;border-radius:3px;border:1px solid #0006;margin-left:6px}

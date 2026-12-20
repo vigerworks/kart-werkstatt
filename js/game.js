@@ -4,7 +4,7 @@ import { buildKart, disposeObject, animateKart } from './models.js';
 import { resultsEnter } from './race.js';
 import { initRace, setupRace, beginRace, canDrive, isDone, tickRace, respawnPoint, raceRunning, raceTime, raceLaps, playerProgress } from './race.js';
 import { makeOpponents, clearOpponents, updateOpponents, opponents, gridSlot, progress } from './ai.js';
-import { computeTerrain, roadQuery, WATER_Y } from './terrain.js';
+import { computeTerrain, roadQuery, WATER_Y, isLake, heightColor } from './terrain.js';
 import { buildRoad, buildTerrainMesh } from './road.js';
 import { buildFeatures, drawGroundFeatures, animateFeatures, affect, COIN_MAX } from './features.js';
 import { initItems, clearItems, updateItems, useItem, grantRoulette, tickRoulette, aiItem, ICONS, ITEMS } from './items.js';
@@ -181,10 +181,17 @@ function loadTrack(track) {
   }
   trackGroup.add(buildTerrainMesh(TER, grassTex));
   trackGroup.add(buildRoad(PATH, TER, roadAt));
-  let low = Infinity; for (const v of TER.data) if (v < low) low = v;
-  if (low < WATER_Y) {
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), new THREE.MeshLambertMaterial({ color: 0x3f8fd6, transparent: true, opacity: .82, emissive: 0x0a2a4a }));
-    water.rotation.x = -Math.PI / 2; water.position.y = WATER_Y; trackGroup.add(water);
+  // Seen: Wasserflächen nur über echten Senken (nicht über tiefen Straßen)
+  const wpos = [], { N: TN, S: TS } = TER;
+  for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) {
+    const x = -HALF + (i + .5) * TS, z = -HALF + (j + .5) * TS;
+    if (!isLake(TER, x, z) || roadAt(x, z)) continue;
+    const x0 = x - TS * .55, x1 = x + TS * .55, z0 = z - TS * .55, z1 = z + TS * .55;
+    wpos.push(x0, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z0, x1, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z1);
+  }
+  if (wpos.length) {
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.computeVertexNormals();
+    trackGroup.add(new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ color: 0x3f8fd6, transparent: true, opacity: .82, emissive: 0x0a2a4a, side: THREE.DoubleSide })));
   }
 
   onRoad = buildMask(PATH);
@@ -206,7 +213,7 @@ function loadTrack(track) {
     let n = 0;
     for (let t = 0; t < 800 && n < 90; t++) {
       const x = (rnd() - .5) * 280, z = (rnd() - .5) * 280, s = 0.8 + rnd() * 0.7;
-      if (near.some(([a, b]) => onRoad(x + a, z + b)) || TER.at(x, z) < WATER_Y + .4) continue;
+      if (near.some(([a, b]) => onRoad(x + a, z + b)) || TER.nat(x, z) < WATER_Y + .4) continue;
       treePos.push([x, z, s]); n++;
     }
   }
@@ -345,9 +352,12 @@ function buildMinimap() {
   c.lineJoin = c.lineCap = 'round';
   // Höhere Abschnitte zuletzt, damit Brücken oben liegen
   const n = PATH.length, segs = [...Array(n).keys()].sort((a, b) => PATH[a][3] - PATH[b][3]);
-  for (const [w, col] of [[10, 'rgba(0,0,0,.55)'], [6, '#e8e8ea']]) {
-    c.lineWidth = w; c.strokeStyle = col;
-    for (const i of segs) { const a = PATH[i], b = PATH[(i + 1) % n]; c.beginPath(); c.moveTo(ox + a[0] * sc, oz + a[1] * sc); c.lineTo(ox + b[0] * sc, oz + b[1] * sc); c.stroke(); }
+  const hilly = PATH.some(p => Math.abs(p[3]) > .5);
+  for (const i of segs) {
+    const a = PATH[i], b = PATH[(i + 1) % n];
+    for (const [w, col] of [[10, 'rgba(0,0,0,.55)'], [6, hilly ? heightColor(a[3]) : '#e8e8ea']]) {
+      c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(ox + a[0] * sc, oz + a[1] * sc); c.lineTo(ox + b[0] * sc, oz + b[1] * sc); c.stroke();
+    }
   }
   // Ziellinie
   const s0 = PATH[0], s1 = PATH[2], ang = Math.atan2(s1[1] - s0[1], s1[0] - s0[0]);
@@ -536,7 +546,7 @@ function update(dt) {
   }
 
   // Ins Wasser gefallen?
-  if (K.y < WATER_Y - .25 && canDrive()) {
+  if (K.y < WATER_Y - .25 && canDrive() && isLake(TER, K.x, K.z) && !roadAt(K.x, K.z, K.y + 1)) {
     tmp.set(K.x, WATER_Y, K.z); for (let j = 0; j < 16; j++) spawn(tmp, 0x9fd8ff, 6, 5, .6);
     showMsg('Platsch!'); respawn();
   }
@@ -560,7 +570,7 @@ function update(dt) {
 
   // Gegner fahren lassen und Zusammenstöße zwischen allen Karts auflösen
   if (opponents().length) {
-    updateOpponents(dt, { waterY: WATER_Y, affect, running: raceRunning(), raceT: raceTime(), laps: raceLaps(), groundAt, onRoad, pads, touchItems, gotBox: grantRoulette, playerProgress: playerProgress() });
+    updateOpponents(dt, { inLake: (x, z, y) => y < WATER_Y - .25 && isLake(TER, x, z) && !roadAt(x, z, y + 1), affect, running: raceRunning(), raceT: raceTime(), laps: raceLaps(), groundAt, onRoad, pads, touchItems, gotBox: grantRoulette, playerProgress: playerProgress() });
     bumpKarts();
   }
 
@@ -645,7 +655,7 @@ function update(dt) {
   const dist = camMode ? 11 : 7, hgt = camMode ? 5 : 3.2;
   K.camY = K.camY === undefined || camInit ? K.y : K.camY + (K.y - K.camY) * Math.min(1, dt * 6);
   const cx = K.x - Math.sin(camH) * dist, cz = K.z - Math.cos(camH) * dist;
-  tmp.set(cx, Math.max(K.camY + hgt, (TER ? TER.at(cx, cz) : 0) + 1.6, WATER_Y + 1), cz);
+  tmp.set(cx, Math.max(K.camY + hgt, (TER ? TER.at(cx, cz) : 0) + 1.6), cz);
   if (camInit) { camera.position.copy(tmp); camInit = false; } else camera.position.lerp(tmp, Math.min(1, dt * 10));
   camera.lookAt(K.x + Math.sin(camH) * 5, 1.2 + K.camY, K.z + Math.cos(camH) * 5);
   const fov = 68 + 14 * Math.min(1, sp / P.maxSpeed) + (K.boost > 0 ? 8 : 0);

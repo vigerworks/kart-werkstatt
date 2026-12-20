@@ -92,7 +92,7 @@ function strokeCenter(ctx, path, scale) {
 }
 
 // Zeichnet Wiese + Straße. Koordinatenursprung = Ecke (-HALF,-HALF) der Welt.
-export function drawTrack(ctx, path, scale, detail, rnd = Math.random, bg = true) {
+export function drawTrack(ctx, path, scale, detail, rnd = Math.random, bg = true, colorFn = null) {
   const S = WORLD * scale, toPx = v => (v + HALF) * scale;
   ctx.fillStyle = '#5fae4a';
   if (bg) ctx.fillRect(0, 0, S, S);
@@ -111,7 +111,8 @@ export function drawTrack(ctx, path, scale, detail, rnd = Math.random, bg = true
     if (B !== null) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; strokeSegments(ctx, path, scale, 3.5, false, B); }
     ctx.strokeStyle = '#ffffff'; strokeSegments(ctx, path, scale, 1.8, false, B);
     ctx.lineCap = 'butt'; ctx.setLineDash([2.2 * scale, 2.2 * scale]); ctx.strokeStyle = '#d8312b'; strokeSegments(ctx, path, scale, 1.8, true, B); ctx.setLineDash([]); ctx.lineCap = 'round';
-    ctx.strokeStyle = '#575a61'; strokeSegments(ctx, path, scale, 0, false, B);
+    if (colorFn) { const n = path.length; ctx.lineWidth = 1; for (let i = 0; i < n; i++) { const a = path[i], b = path[(i + 1) % n]; if (B !== null && Math.round(a[3] / 3) !== B) continue; ctx.lineWidth = a[2] * scale; ctx.strokeStyle = colorFn(a[3]); ctx.beginPath(); ctx.moveTo((a[0] + HALF) * scale, (a[1] + HALF) * scale); ctx.lineTo((b[0] + HALF) * scale, (b[1] + HALF) * scale); ctx.stroke(); } }
+    else { ctx.strokeStyle = '#575a61'; strokeSegments(ctx, path, scale, 0, false, B); }
   }
   if (detail) {
     for (let i = 0; i < 6000; i++) {

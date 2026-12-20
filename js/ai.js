@@ -145,7 +145,7 @@ export function updateOpponents(dt, env) {
       if (a.y <= gr.y) { a.y = gr.y; a.vy = 0; a.vyG = 0; a.grounded = true; if (a.flight && Math.random() < .5) a.boost = Math.max(a.boost, .8); a.flight = false; }
     }
     // Ins Wasser gefallen: zurück auf die Strecke
-    if (a.y < env.waterY - .25) { const q = path[a.pi], q2 = path[(a.pi + 2) % n]; a.x = q[0]; a.z = q[1]; a.y = q[3]; a.h = Math.atan2(q2[0] - q[0], q2[1] - q[1]); a.speed = 0; a.vx = a.vz = a.vy = a.vyG = 0; a.grounded = true; }
+    if (env.inLake(a.x, a.z, a.y)) { const q = path[a.pi], q2 = path[(a.pi + 2) % n]; a.x = q[0]; a.z = q[1]; a.y = q[3]; a.h = Math.atan2(q2[0] - q[0], q2[1] - q[1]); a.speed = 0; a.vx = a.vz = a.vy = a.vyG = 0; a.grounded = true; }
     if (a.y - a.gy < .3) for (const p of env.pads) if ((a.x - p.x) ** 2 + (a.z - p.z) ** 2 < 14) a.boost = Math.max(a.boost, 1.1);
     if (env.touchItems(a.x, a.y, a.z)) env.gotBox(a);
 

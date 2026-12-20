@@ -3,6 +3,16 @@
 import { WORLD, HALF, makeRng, hashCtrl } from './track.js';
 
 export const WATER_Y = -1.6;
+
+// Ist hier See? (nur natürliche Senken, nicht der Einschnitt neben einer tiefen Straße)
+export const isLake = (T, x, z) => T.nat(x, z) < WATER_Y && T.at(x, z) < WATER_Y;
+
+// Farbe für Straßenhöhe: tief = blau, 0 = grau, hoch = orange
+export function heightColor(h) {
+  if (h < -.5) { const t = Math.min(1, -h / 6); return `rgb(${87 - t * 40},${90 + t * 30},${97 + t * 110})`; }
+  if (h < .5) return '#575a61';
+  const t = Math.min(1, h / 16); return `rgb(${110 + t * 130},${95 + t * 50},${80 - t * 40})`;
+}
 const LAND = {
   flat:      { amp: 0,   rim: 0,   ridge: 0 },
   hills:     { amp: 5.5, rim: .9,  ridge: 0 },
