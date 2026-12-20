@@ -79,8 +79,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .chk{display:flex;align-items:center;gap:6px;font-weight:700;min-height:40px;padding:0 6px;cursor:pointer}
 .chk input{width:20px!important;height:20px;min-height:0!important;accent-color:#ffd84a}
 #editor{position:fixed}
-.tools{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:6px;background:var(--panel);padding:8px;border-radius:12px}
-.tool{display:flex;align-items:center;gap:8px;border:0;border-radius:9px;background:transparent;color:#fff;font-weight:700;padding:6px 10px;min-height:40px;text-align:left}
+.tools{position:absolute;left:12px;top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,auto));gap:4px;max-height:calc(100% - 60px);overflow:auto;background:var(--panel);padding:8px;border-radius:12px}
+.tool{display:flex;align-items:center;gap:7px;border:0;border-radius:9px;background:transparent;color:#fff;font-weight:700;padding:4px 8px;min-height:36px;text-align:left;font-size:14px}
 .tool:hover{background:#ffffff22}
 .tool.on{background:var(--acc);color:#1a1a1a}
 .ic{width:18px;height:18px;flex:none;border-radius:4px;display:inline-block}
@@ -132,7 +132,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #s-who{font-weight:700;opacity:.85}
 #select header .sp{flex:1}
 .ic-ramp{background:linear-gradient(0deg,#2f6fe0,#bfe0ff);clip-path:polygon(0 100%,100% 100%,100% 10%);border-radius:0}
-.rsz{display:flex;gap:4px;padding-top:4px;border-top:1px solid #ffffff30}
+.rsz{grid-column:1/-1;display:flex;gap:4px;padding-top:4px;border-top:1px solid #ffffff30}
 .rsz button{flex:1;border:0;border-radius:8px;background:#ffffff1c;color:#fff;font-weight:700;min-height:36px;padding:0 6px}
 .rsz button.on{background:#7fc8ff;color:#1a1a1a}
 
@@ -215,3 +215,12 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .iq{position:relative;z-index:2;margin-top:8px;background:#14324f;border-radius:14px;padding:12px 16px;max-width:420px;display:flex;flex-direction:column;gap:6px;text-align:center}
 .iq div{display:flex;gap:8px;justify-content:center}
 #update{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;background:#14324f;border:2px solid var(--acc);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.4);font-weight:700}
+.coins{display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px}
+.coins i{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3a0,#ffd23a 45%,#c9961a);border:2px solid #8a6400}
+.ic-tramp{background:radial-gradient(#ffd23a 25%,#24262b 27% 62%,#e23b2e 64%);border-radius:50%}
+.ic-portal{border:4px solid #4cc3ff;border-radius:50%;background:#4cc3ff40}
+.ic-ice{background:#d2f0ff;border-radius:50%;border:2px solid #fff}
+.ic-mud{background:#6b4a2a;border-radius:45% 55% 50% 40%}
+.ic-spin{background:conic-gradient(#8a4fff 0 25%,#fff 0 30%,#8a4fff 0 55%,#fff 0 60%,#8a4fff 0 85%,#fff 0);border-radius:50%}
+.ic-hammer{background:linear-gradient(90deg,#e23b2e 0 40%,#ffd23a 40% 60%,#e23b2e 60%);border-radius:4px;height:12px}
+.ic-coin{background:radial-gradient(circle at 35% 35%,#fff3a0,#ffd23a 45%,#c9961a);border-radius:50%;border:2px solid #8a6400}

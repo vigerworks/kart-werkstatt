@@ -4,6 +4,7 @@ import { buildKart, disposeObject } from './models.js';
 import { resultsEnter } from './race.js';
 import { initRace, setupRace, beginRace, canDrive, isDone, tickRace, respawnPoint, raceRunning, raceTime, raceLaps, playerProgress } from './race.js';
 import { makeOpponents, clearOpponents, updateOpponents, opponents, gridSlot, progress } from './ai.js';
+import { buildFeatures, drawGroundFeatures, animateFeatures, affect, COIN_MAX } from './features.js';
 import { initItems, clearItems, updateItems, useItem, grantRoulette, tickRoulette, aiItem, ICONS, ITEMS } from './items.js';
 import { calcStats, physics, normalizeKart, normalizeDriver } from './parts.js';
 import { WORLD, HALF, buildPath, drawTrack, buildMask, makeRng, hashCtrl, startInfo, nearestOnPath, RAMP } from './track.js';
@@ -165,6 +166,7 @@ function loadTrack(track) {
   const S = 2048, k = S / WORLD;
   const gc = document.createElement('canvas'); gc.width = gc.height = S;
   drawTrack(gc.getContext('2d'), PATH, k, true, rnd);
+  drawGroundFeatures(gc.getContext('2d'), k, objs, HALF);
   const tex = new THREE.CanvasTexture(gc);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -172,6 +174,13 @@ function loadTrack(track) {
   ground.rotation.x = -Math.PI / 2; trackGroup.add(ground);
 
   onRoad = buildMask(PATH);
+  buildFeatures(trackGroup, PATH, objs, {
+    msg: showMsg,
+    splash(r, c) { tmp.set(r.x, .3, r.z); spawn(tmp, c, 4, 2.5, .4); },
+    coin(r, pos) { for (let j = 0; j < 6; j++) spawn(pos, 0xffd23a, 4, 3, .4); },
+    portal(r, c) { tmp.set(r.x, 1.2, r.z); for (let j = 0; j < 16; j++) spawn(tmp, c, 8, 4, .5); if (r === K) showMsg('Teleport!'); },
+    hammer(r, res) { if (r === K) showMsg(res === 'shield' ? 'Schutzblase geplatzt!' : 'Bumm!'); },
+  });
   colliders = []; pads = []; items = []; cones = []; ramps = [];
   const d = new THREE.Object3D();
 
@@ -346,7 +355,7 @@ function reset() {
   Object.assign(K, { x: s.x, z: s.z, y: 0, vy: 0, h: s.h, speed: 0, vx: 0, vz: 0, steer: 0,
     drifting: false, dDir: 0, charge: 0, boost: 0, visYaw: 0, grounded: true, hopWin: 0, wheelRot: 0, prevDrift: false,
     rampVy: 0, flight: false, trick: 0, tricked: false, pitch: 0, squash: 0, gy: 0,
-    item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, isPlayer: true, name: 'Du' });
+    item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, isPlayer: true, name: 'Du', coins: 0, portalCd: 0 });
   hudKey = '-';
   camH = K.h; camInit = true;
   for (const p of parts) { p.life = 0; p.m.visible = false; }
@@ -367,6 +376,9 @@ function update(dt) {
   const road = onRoad(K.x, K.z);
   let cap = P.maxSpeed * (road ? 1 : P.offroad);
   if (K.boost > 0) { cap = P.maxSpeed * 1.4; K.boost -= dt; }
+  const fm = affect(K, dt);
+  cap *= fm.cap;
+  if (K.teleported) { K.teleported = false; camH = K.h; camInit = true; }
 
   if (K.boost > 0 && K.speed < cap) K.speed = Math.min(cap, K.speed + 45 * dt);
   if (thr > 0) {
@@ -401,10 +413,10 @@ function update(dt) {
   } else {
     turn = K.steer * P.steer * (1 - 0.3 * Math.min(1, sp / P.maxSpeed));
   }
-  K.h += turn * sr * dt;
+  K.h += turn * sr * dt * fm.steer;
 
   const fx = Math.sin(K.h), fz = Math.cos(K.h);
-  const grip = K.drifting ? P.grip * 0.35 : P.grip;
+  const grip = (K.drifting ? P.grip * 0.35 : P.grip) * fm.grip;
   const a = 1 - Math.exp(-grip * dt);
   K.vx += (fx * K.speed - K.vx) * a; K.vz += (fz * K.speed - K.vz) * a;
   // Bewegung – eine zu hohe Rampenkante wirkt wie eine Wand
@@ -458,7 +470,7 @@ function update(dt) {
 
   // Gegner fahren lassen und Zusammenstöße zwischen allen Karts auflösen
   if (opponents().length) {
-    updateOpponents(dt, { running: raceRunning(), raceT: raceTime(), laps: raceLaps(), groundAt, onRoad, pads, touchItems, gotBox: grantRoulette, playerProgress: playerProgress() });
+    updateOpponents(dt, { affect, running: raceRunning(), raceT: raceTime(), laps: raceLaps(), groundAt, onRoad, pads, touchItems, gotBox: grantRoulette, playerProgress: playerProgress() });
     bumpKarts();
   }
 
@@ -526,6 +538,8 @@ function update(dt) {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('gmsg').textContent = ''; }
   updateParts(dt);
   padTex.offset.y -= dt * 1.2;
+  animateFeatures(dt);
+  $('coinhud').textContent = (K.coins || 0) + (K.coins >= COIN_MAX ? ' (voll)' : '');
 
   // Kamera
   const target = K.h - K.visYaw * 0.5;

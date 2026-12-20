@@ -126,7 +126,7 @@ export function tickRace(dt, K, gasHeld) {
       raceT += dt;
       // Checkpoints
       const sec = Math.floor(pi / n * SECTORS);
-      if (nextCp < SECTORS && sec === nextCp) nextCp++;
+      while (nextCp < SECTORS && sec >= nextCp && sec - nextCp <= 2) nextCp++;
       // Ziellinie überquert (Index springt vom Ende zum Anfang)
       if (prev > n * .8 && pi < n * .2 && nextCp >= SECTORS) lapDone(K);
       // Falsche Richtung

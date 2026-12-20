@@ -122,6 +122,7 @@ export function spinOut(r) {
   if (r.shield > 0) { r.shield = 0; return 'shield'; }
   if (r.spinT > 0) return 'already';
   r.spinT = 1.1; r.speed *= .25; r.boost = 0;
+  r.coins = Math.max(0, (r.coins || 0) - 3);
   r.vy = 4.5; r.grounded = false; r.flight = false;
   if (r.drifting) { r.drifting = false; r.charge = 0; }
   return 'hit';

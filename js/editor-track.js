@@ -1,5 +1,6 @@
 // Strecken-Editor (E1 + E2): Draufsicht, Punkte, Straßenbreite, Objekte, Start und Richtung
 import { WORLD, HALF, SEG, LIMIT, W_MIN, W_MAX, OBJ, RAMP, buildPath, drawTrack, trackLength, overlaps, nearestOnPath, itemRow, randomCtrl, ovalCtrl, defaultObjects } from './track.js';
+import { portalPairs, PORTAL_COLORS, ICE_R, MUD_R, SPIN_R, TRAMP_R, PORTAL_R } from './features.js';
 import { openShare, closeShare, shareOpen } from './share.js';
 import { loadTracks, getTrack, upsertTrack, deleteTrack, newId, encodeTrack, decodeTrack, setLastTrackId } from './storage.js';
 
@@ -12,6 +13,13 @@ const HINTS = {
   tree: ['<b>Klick</b> – Baum pflanzen', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen'],
   cone: ['<b>Klick</b> – Hütchen aufstellen', 'Hütchen fliegen beim Umfahren weg', '<b>Rechtsklick</b> – entfernen'],
   rock: ['<b>Klick</b> – Felsen setzen', 'Felsen sind harte Hindernisse', '<b>Rechtsklick</b> – entfernen'],
+  tramp: ['<b>Klick</b> – Trampolin setzen', 'Schleudert steil nach oben – in der Luft <b>Shift</b> = Trick', '<b>Rechtsklick</b> – entfernen'],
+  portal: ['<b>Klick auf Straße</b> – Portal setzen', 'Je zwei Portale (gleiche Farbe) gehören zusammen: rein bei A, raus bei B', 'Einzelnes Portal ist noch ohne Partner (blass)', '<b>Rechtsklick</b> – entfernen'],
+  ice: ['<b>Klick</b> – Eisfläche setzen', 'Rutschig: kaum Grip, schwerer zu lenken', '<b>Rechtsklick</b> – entfernen'],
+  mud: ['<b>Klick</b> – Schlammpfütze setzen', 'Halbiert das Tempo', '<b>Rechtsklick</b> – entfernen'],
+  spin: ['<b>Klick auf Straße</b> – Drehkreisel setzen', 'Wirbelt jedes Kart herum', '<b>Rechtsklick</b> – entfernen'],
+  hammer: ['<b>Klick auf Straße</b> – Pendelhammer setzen', 'Schwingt quer über die Straße – Treffer schleudert weg', '<b>Rechtsklick</b> – entfernen'],
+  coin: ['<b>Klick auf Straße</b> – Reihe aus 4 Münzen', '<b>Klick daneben</b> – einzelne Münze', 'Jede Münze macht etwas schneller (max. 10)', '<b>Rechtsklick</b> – entfernen'],
   ramp: ['<b>Klick auf Straße</b> – Rampe setzen', 'Größe unten wählen (gilt auch für die markierte Rampe)', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen', 'In der Luft <b>Shift</b> = Trick + Boost'],
   erase: ['<b>Klick auf Objekt</b> – entfernen', 'Punkte löschst du im Modus „Strecke“'],
 };
@@ -40,7 +48,7 @@ export function initEditor(callbacks) {
     if (e.code === 'Escape') { if (shareOpen()) closeShare(); else cb.back(); }
   });
 
-  $('ed-tools').innerHTML = [['points', 'Strecke'], ['boost', 'Boost-Feld'], ['item', 'Item-Box'], ['tree', 'Baum'], ['cone', 'Hütchen'], ['rock', 'Felsen'], ['ramp', 'Rampe'], ['erase', 'Radierer']]
+  $('ed-tools').innerHTML = [['points', 'Strecke'], ['boost', 'Boost-Feld'], ['item', 'Item-Box'], ['tree', 'Baum'], ['cone', 'Hütchen'], ['rock', 'Felsen'], ['ramp', 'Rampe'], ['tramp', 'Trampolin'], ['portal', 'Portal'], ['ice', 'Eis'], ['mud', 'Schlamm'], ['spin', 'Kreisel'], ['hammer', 'Hammer'], ['coin', 'Münzen'], ['erase', 'Radierer']]
     .map(([m, l]) => `<button class="tool" data-m="${m}"><i class="ic ic-${m}"></i>${l}</button>`).join('')
     + `<div class="rsz" id="ed-rs" hidden>${Object.entries(RAMP).map(([k, r]) => `<button data-s="${k}">${r.l}</button>`).join('')}</div>`;
   $('ed-tools').addEventListener('click', e => {
@@ -217,7 +225,7 @@ const toWorld = e => {
 const toScreen = (x, z) => [offX + (x + HALF) * scale, offY + (z + HALF) * scale];
 const clamp = v => Math.max(-LIMIT, Math.min(LIMIT, v));
 const r1 = v => Math.round(v * 10) / 10;
-const iconR = (t, o) => t === 'ramp' ? Math.max(RAMP[o?.s || 2].L / 2 * scale, 9) : Math.max({ boost: 3.5, item: 1, tree: 2.2, cone: .5, rock: 1.6 }[t] * scale, t === 'boost' ? 9 : 7);
+const iconR = (t, o) => t === 'ramp' ? Math.max(RAMP[o?.s || 2].L / 2 * scale, 9) : Math.max({ boost: 3.5, item: 1, tree: 2.2, cone: .5, rock: 1.6, tramp: TRAMP_R, portal: PORTAL_R, ice: ICE_R, mud: MUD_R, spin: SPIN_R, hammer: 2, coin: .55 }[t] * scale, t === 'boost' ? 9 : t === 'coin' ? 5 : 7);
 
 function mousePx(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function hitPoint(e) {
@@ -264,9 +272,11 @@ function onDown(e) {
     else {
       if (track.objects.length >= MAX_OBJ) { msg('Maximal ' + MAX_OBJ + ' Objekte pro Strecke.'); return; }
       const n = nearestOnPath(path, w[0], w[1]), onTrack = n.d < n.w / 2 + 1;
-      if ((mode === 'boost' || mode === 'ramp') && !onTrack) { msg((mode === 'boost' ? 'Boost-Felder' : 'Rampen') + ' gehören auf die Straße.'); return; }
+      if (/^(boost|ramp|portal|spin|hammer)$/.test(mode) && !onTrack) { msg(OBJ[mode].name + ' gehört auf die Straße.'); return; }
       pushUndo();
       if (mode === 'item' && onTrack) track.objects.push(...itemRow(path, n.i));
+      else if (mode === 'coin' && onTrack) { for (let k = 0; k < 4; k++) { const p = path[(n.i + k * 2) % path.length]; track.objects.push({ t: 'coin', x: r1(p[0]), z: r1(p[1]) }); } }
+      else if (mode === 'hammer') { const p = path[n.i]; track.objects.push({ t: 'hammer', x: r1(p[0]), z: r1(p[1]) }); }
       else { const o = { t: mode, x: r1(x), z: r1(z) }; if (mode === 'ramp') o.s = rampSize; track.objects.push(o); dragO = selObj = track.objects.length - 1; }
       save(); rebuild();
     }
@@ -296,7 +306,7 @@ function onMove(e) {
 }
 function onUp() {
   if (dragP >= 0 || dragO >= 0) {
-    if (dragO >= 0 && /boost|ramp/.test(track.objects[dragO]?.t)) {
+    if (dragO >= 0 && /^(boost|ramp|portal|spin|hammer)$/.test(track.objects[dragO]?.t)) {
       const o = track.objects[dragO], n = nearestOnPath(path, o.x, o.z);
       if (n.d > n.w / 2 + 1) { o.x = r1(path[n.i][0]); o.z = r1(path[n.i][1]); msg('Zurück auf die Straße gesetzt.'); }
     }
@@ -326,6 +336,34 @@ function drawObj(o, hot) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -l / 2, w, l);
     ctx.rotate(n.h); ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(['', 'S', 'M', 'L'][o.s], 0, 1);
+  } else if (o.t === 'tramp') {
+    ctx.fillStyle = '#e23b2e'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#24262b'; ctx.beginPath(); ctx.arc(0, 0, r * .75, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd23a'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * .2 : r * .45; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill();
+  } else if (o.t === 'portal') {
+    const pp = portalPairs(track.objects).find(q => q.o === o), col = '#' + PORTAL_COLORS[pp.pair % PORTAL_COLORS.length].toString(16).padStart(6, '0');
+    const n = nearestOnPath(path, o.x, o.z); ctx.rotate(-n.h);
+    ctx.globalAlpha = pp.other ? 1 : .45;
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(3, scale * .6); ctx.beginPath(); ctx.ellipse(0, 0, r, Math.max(3, r * .3), 0, 0, 7); ctx.stroke();
+    ctx.rotate(n.h); ctx.fillStyle = '#fff'; ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(pp.other ? (track.objects.filter(q => q.t === 'portal').indexOf(o) % 2 ? 'B' : 'A') : '?', 0, 1);
+    ctx.globalAlpha = 1;
+  } else if (o.t === 'ice') {
+    ctx.fillStyle = 'rgba(210,240,255,.85)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r * .5, -r * .2); ctx.lineTo(r * .4, r * .3); ctx.moveTo(-r * .1, r * .5); ctx.lineTo(r * .3, -r * .4); ctx.stroke();
+  } else if (o.t === 'mud') {
+    ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI * 2, rr = r * (.85 + .15 * Math.sin(i * 2.7)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill();
+  } else if (o.t === 'spin') {
+    ctx.fillStyle = '#8a4fff'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); for (let t = 0; t < 1; t += .05) { const a = t * 9, rr = t * r * .9; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.stroke();
+  } else if (o.t === 'hammer') {
+    const n = nearestOnPath(path, o.x, o.z), w = Math.max((n.w / 2 + 1.5) * scale, 12);
+    ctx.rotate(-n.h);
+    ctx.strokeStyle = '#6b4a1e'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.stroke();
+    ctx.fillStyle = '#e23b2e'; ctx.fillRect(-r * .9, -r * .5, r * 1.8, r);
+    ctx.fillStyle = '#ffd23a'; ctx.fillRect(-r * .15, -r * .5, r * .3, r);
+  } else if (o.t === 'coin') {
+    ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a6400'; ctx.lineWidth = 1.5; ctx.stroke();
   } else if (o.t === 'item') {
     const s = r * 1.6, g = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
     ['#ff4f6d', '#ffe94a', '#4fe08a', '#4cc3ff', '#b46bff'].forEach((c, i) => g.addColorStop(i / 4, c));

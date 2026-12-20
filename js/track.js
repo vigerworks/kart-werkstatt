@@ -4,7 +4,7 @@ export const WORLD = 300, HALF = 150, ROAD_W = 16, SEG = 24, LIMIT = 135;
 export const W_MIN = 10, W_MAX = 28;
 
 // Objektarten: Kurzcode für Teilen-Codes, Kollisionsradius (0 = keine Kollision)
-export const OBJ_TYPES = ['boost', 'item', 'tree', 'cone', 'rock', 'ramp'];
+export const OBJ_TYPES = ['boost', 'item', 'tree', 'cone', 'rock', 'ramp', 'tramp', 'portal', 'ice', 'mud', 'spin', 'hammer', 'coin'];
 export const OBJ = {
   boost: { name: 'Boost-Feld', r: 0 },
   item:  { name: 'Item-Box', r: 0 },
@@ -12,6 +12,13 @@ export const OBJ = {
   cone:  { name: 'Hütchen', r: 0.45 },
   rock:  { name: 'Felsen', r: 1.6 },
   ramp:  { name: 'Rampe', r: 0 },
+  tramp: { name: 'Trampolin', r: 0 },
+  portal: { name: 'Portal', r: 0 },
+  ice:   { name: 'Eisfläche', r: 0 },
+  mud:   { name: 'Schlamm', r: 0 },
+  spin:  { name: 'Drehkreisel', r: 0 },
+  hammer: { name: 'Pendelhammer', r: 0 },
+  coin:  { name: 'Münze', r: 0 },
 };
 // Rampengrößen: Breite, Länge, Höhe (Meter)
 export const RAMP = {

@@ -60,7 +60,7 @@ export function makeOpponents(sc, p, count, difficulty, seed = Math.random, pres
       x: g.x, z: g.z, y: 0, vy: 0, h: g.h, speed: 0, vx: 0, vz: 0, pi: g.pi,
       lane: (k % 2 ? 1 : -1) * .6, laneT: 1 + seed() * 3, laneTarget: 0, boost: 0, grounded: true, flight: false, rampVy: 0,
       visYaw: 0, pitch: 0, wheelRot: 0, laps: 0, nextCp: 0, finishT: null, wob: seed() * 10,
-      item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, holdT: 0,
+      item: null, itemN: 0, roul: 0, shield: 0, spinT: 0, prog: 0, holdT: 0, coins: 0, portalCd: 0,
     });
   }
   ais.forEach(a => place(a));
@@ -70,7 +70,9 @@ export function progress(a) { return a.laps * n + (a.nextCp === 0 && a.pi > n * 
 
 function nearest(a) {
   let best = a.pi, bd = Infinity;
-  for (let i = a.pi - 20; i <= a.pi + 20; i++) { const q = path[(i + n) % n], d = (q[0] - a.x) ** 2 + (q[1] - a.z) ** 2; if (d < bd) { bd = d; best = (i + n) % n; } }
+  const full = a.teleported; a.teleported = false;
+  const from = full ? 0 : a.pi - 20, to = full ? n - 1 : a.pi + 20;
+  for (let i = from; i <= to; i++) { const q = path[(i + n) % n], d = (q[0] - a.x) ** 2 + (q[1] - a.z) ** 2; if (d < bd) { bd = d; best = (i + n) % n; } }
   return best;
 }
 
@@ -78,12 +80,14 @@ function nearest(a) {
 export function updateOpponents(dt, env) {
   for (const a of ais) {
     const P = a.P;
+    let mods = { cap: 1, grip: 1, steer: 1 };
+    if (env.running) mods = env.affect(a, dt);
     if (env.running) {
       const prev = a.pi;
       a.pi = nearest(a);
       // Runden / Checkpoints
       const sec = Math.floor(a.pi / n * SECTORS);
-      if (a.nextCp < SECTORS && sec === a.nextCp) a.nextCp++;
+      while (a.nextCp < SECTORS && sec >= a.nextCp && sec - a.nextCp <= 2) a.nextCp++;
       if (prev > n * .8 && a.pi < n * .2 && a.nextCp >= SECTORS) { a.laps++; a.nextCp = 0; if (a.laps >= env.laps && a.finishT == null) a.finishT = env.raceT; }
 
       // Spurwechsel
@@ -98,7 +102,7 @@ export function updateOpponents(dt, env) {
       const off = a.lane * t[2] * .28 + Math.sin(env.raceT * 1.3 + a.wob) * diff.wobble;
       const gx = t[0] - tz * off, gz = t[1] + tx * off;
       const want = Math.atan2(gx - a.x, gz - a.z);
-      const d = angDiff(want, a.h), maxTurn = P.steer * 1.25 * dt;
+      const d = angDiff(want, a.h), maxTurn = P.steer * 1.25 * dt * mods.steer;
       a.h += Math.max(-maxTurn, Math.min(maxTurn, d));
 
       // Kurven erkennen: Richtungsänderung weiter vorne
@@ -107,7 +111,7 @@ export function updateOpponents(dt, env) {
       // Gummiband: wer weit hinten liegt, holt etwas auf
       const gap = (env.playerProgress - progress(a)) / n;
       const rubber = 1 + Math.max(-.5, Math.min(1, gap * 2)) * diff.rubber;
-      let target = P.maxSpeed * diff.skill * rubber * (1 - Math.min(diff.corner, curve * .38));
+      let target = P.maxSpeed * diff.skill * rubber * mods.cap * (1 - Math.min(diff.corner, curve * .38));
       if (!env.onRoad(a.x, a.z)) target = Math.min(target, P.maxSpeed * P.offroad);
       if (a.boost > 0) { a.boost -= dt; target = P.maxSpeed * 1.4; }
       if (a.finishT != null) target *= .7;
@@ -121,7 +125,7 @@ export function updateOpponents(dt, env) {
     }
 
     // Bewegung (wie beim Spieler, etwas vereinfacht)
-    const fx = Math.sin(a.h), fz = Math.cos(a.h), k = 1 - Math.exp(-P.grip * dt);
+    const fx = Math.sin(a.h), fz = Math.cos(a.h), k = 1 - Math.exp(-P.grip * mods.grip * dt);
     a.vx += (fx * a.speed - a.vx) * k; a.vz += (fz * a.speed - a.vz) * k;
     const nx = a.x + a.vx * dt, nz = a.z + a.vz * dt;
     if (env.groundAt(nx, nz).y > a.y + .45) { a.speed *= .3; a.vx *= -.3; a.vz *= -.3; } else { a.x = nx; a.z = nz; }
