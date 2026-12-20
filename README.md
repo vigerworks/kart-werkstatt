@@ -32,8 +32,9 @@ Nach dem ersten Start funktioniert das Spiel auch ohne Internet. Gibt es eine ne
 - **Einzelrennen** gegen 3, 5 oder 7 Computer-Gegner (Leicht / Mittel / Schwer)
 - **Zeitfahren** mit Rekorden und Geister-Kart
 - **Items:** Turbo, 3× Turbo, Bananenschale, Bowlingkugel, Lenkrakete, Schutzblase
-- **Strecken-Editor:** Punkte ziehen, Straßenbreite, Boost-Felder, Item-Boxen, Rampen, Bäume, Hütchen, Felsen, Rundenzahl, Teilen-Code
-- **Garage & Fahrer:** Karosserie, Räder, Spoiler, Farben, Kopf, Hut, Gesicht – die Teile bestimmen die Fahrwerte
+- **Strecken-Editor:** Punkte ziehen, Straßenbreite, Boost-Felder, Item-Boxen, Rampen, Bäume, Hütchen, Felsen, Trampoline, Portal-Paare, Eis, Schlamm, Drehkreisel, Pendelhammer, Münzen, Rundenzahl, Teilen-Code
+- **Garage:** 9 Karosserien (u. a. Badewanne, Hotdog, Ufo, Einkaufswagen, Raketenschlitten), 6 Radarten, Spoiler, Aufsätze, Farben – die Teile bestimmen die Fahrwerte
+- **Fahrer:** 7 Köpfe (u. a. Roboter, Alien, Kürbis, Fischglas-Helm), Kopfbedeckung, Ohren & Hörner, 8 Augen, 7 Münder, Rücken (Flügel, Umhang, Jetpack, Panzer), Farben, Größe
 - **Freischaltungen** durch Siege und Pokale
 
 ## Spielstand
@@ -54,6 +55,7 @@ Alles wird im Browser bzw. in der App gespeichert. Mit **„Spielstand sichern�
 | `js/race.js` | Countdown, Runden, Zeiten, Rekorde, Geist |
 | `js/ai.js` | Computer-Gegner |
 | `js/items.js` | Items, Geschosse, Fallen |
+| `js/features.js` | Besondere Streckenteile (Trampolin, Portale, Eis, Schlamm, Kreisel, Hammer, Münzen) |
 | `js/track.js` | Streckenberechnung, Bodentextur, Rampen |
 | `js/editor-track.js` | Strecken-Editor |
 | `js/editor-parts.js` | Garage und Fahrer-Editor |

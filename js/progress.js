@@ -1,5 +1,5 @@
 // Fortschritt: Statistik, Pokale und Freischaltungen (im Browser gespeichert)
-import { BODIES, WHEELS, SPOILERS, HATS, TOPS } from './parts.js';
+import { BODIES, WHEELS, SPOILERS, HATS, TOPS, HEADS, BACKS, EYES } from './parts.js';
 
 export const CUPS = [
   { id: 'bluete', l: 'Blüten-Cup', info: 'Vier breite, freundliche Strecken zum Einstieg' },
@@ -24,8 +24,13 @@ export const UNLOCKS = [
   { k: 'wheels', v: 'gear', when: 'Stelle 5 Zeitfahr-Rekorde auf', ok: s => s.records >= 5 },
   { k: 'body', v: 'ufo', when: 'Silber oder besser im Donner-Cup', ok: s => (s.cups.donner || 9) <= 2 },
   { k: 'body', v: 'rocket', when: 'Gewinne 10 Rennen', ok: s => s.wins >= 10 },
+  { k: 'head', v: 'robot', when: 'Fahre 6 Rennen zu Ende', ok: s => s.races >= 6 },
+  { k: 'head', v: 'alien', when: 'Gewinne 2 Rennen', ok: s => s.wins >= 2 },
+  { k: 'eyes', v: 'cyclops', when: 'Schließe zwei verschiedene Grand Prix ab', ok: s => Object.keys(s.cups).length >= 2 },
+  { k: 'back', v: 'wings', when: 'Hole einen Pokal im Donner-Cup', ok: s => (s.cups.donner || 9) <= 3 },
+  { k: 'back', v: 'jetpack', when: 'Gewinne 7 Rennen', ok: s => s.wins >= 7 },
 ];
-const PART_NAME = { body: ['Karosserie', BODIES], wheels: ['Räder', WHEELS], spoiler: ['Spoiler', SPOILERS], hat: ['Kopfbedeckung', HATS], top: ['Aufsatz', TOPS] };
+const PART_NAME = { body: ['Karosserie', BODIES], wheels: ['Räder', WHEELS], spoiler: ['Spoiler', SPOILERS], hat: ['Kopfbedeckung', HATS], top: ['Aufsatz', TOPS], head: ['Kopf', HEADS], back: ['Rücken', BACKS], eyes: ['Augen', EYES] };
 export const unlockName = u => `${PART_NAME[u.k][0]}: ${PART_NAME[u.k][1][u.v].l}`;
 
 const KEY = 'kart-progress';

@@ -1,6 +1,6 @@
 // Service Worker: speichert alle Dateien, damit das Spiel offline läuft.
 // Bei jeder neuen Version VERSION erhöhen – dann bekommen alle das Update.
-const VERSION = 'kart-v3';
+const VERSION = 'kart-v4';
 const FILES = [
   './',
   './css/fonts.css',

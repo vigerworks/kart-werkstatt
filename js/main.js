@@ -12,7 +12,7 @@ import { BUILTIN } from './builtin.js';
 import { CUPS, POINTS, TROPHY, UNLOCKS, unlockName, lockInfo, report, stats } from './progress.js';
 import { AI_NAMES } from './ai.js';
 import {
-  BODIES, WHEELS, SPOILERS, TOPS, SIZES, HEADS, HATS, EYES, MOUTHS, KART_COLORS, SKIN, SUIT,
+  BODIES, WHEELS, SPOILERS, TOPS, SIZES, HEADS, HATS, EYES, MOUTHS, EARS, BACKS, KART_COLORS, SKIN, SUIT,
   KART_DEFAULTS, DRIVER_DEFAULTS, normalizeKart, normalizeDriver, calcStats, randomKart, randomDriver,
 } from './parts.js';
 
@@ -84,13 +84,15 @@ const garage = createPartEditor({
 const driverEd = createPartEditor({
   sec: 'driver', title: 'Fahrer', prefix: 'FAHRER', nameNew: 'Neuer Fahrer', focus: 'driver',
   store: drivers, normalize: normalizeDriver, lockInfo,
-  explain: 'Nur die Größe verändert die Fahrwerte. Gesicht, Kopfbedeckung und Farben sind reine Geschmackssache.',
+  explain: 'Nur die Größe verändert die Fahrwerte. Kopf, Gesicht, Ohren, Rücken und Farben sind reine Geschmackssache.',
   schema: [
     { k: 'size', l: 'Größe (Gewichtsklasse)', type: 'choice', opts: SIZES, info: v => modText(SIZES[v].m) },
     { k: 'head', l: 'Kopfform', type: 'choice', opts: HEADS },
     { k: 'hat', l: 'Kopfbedeckung', type: 'choice', opts: HATS },
     { k: 'eyes', l: 'Augen', type: 'choice', opts: EYES },
     { k: 'mouth', l: 'Mund', type: 'choice', opts: MOUTHS },
+    { k: 'ears', l: 'Ohren & Hörner', type: 'choice', opts: EARS },
+    { k: 'back', l: 'Rücken', type: 'choice', opts: BACKS },
     { k: 'skin', l: 'Hautfarbe', type: 'color', palette: SKIN },
     { k: 'suit', l: 'Anzug', type: 'color', palette: SUIT },
     { k: 'hc', l: 'Helm / Mütze / Haare', type: 'color', palette: KART_COLORS },

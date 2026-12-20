@@ -39,13 +39,15 @@ export const SIZES = {
   m: { l: 'Mittel', scale: 1,   m: {} },
   l: { l: 'Groß',   scale: 1.17, m: { speed: 1, accel: -1, handling: -1, weight: 2 } },
 };
-export const HEADS = { round: { l: 'Rund' }, square: { l: 'Eckig' }, oval: { l: 'Lang' } };
-export const HATS = { helmet: { l: 'Helm' }, cap: { l: 'Kappe' }, crown: { l: 'Krone' }, tophat: { l: 'Zylinder' }, hair: { l: 'Haare' } };
-export const EYES = { big: { l: 'Groß' }, dot: { l: 'Punkte' }, happy: { l: 'Fröhlich' }, sleepy: { l: 'Müde' }, angry: { l: 'Wütend' } };
-export const MOUTHS = { smile: { l: 'Lächeln' }, grin: { l: 'Grinsen' }, o: { l: 'Staunen' }, flat: { l: 'Cool' } };
+export const HEADS = { round: { l: 'Rund' }, square: { l: 'Eckig' }, oval: { l: 'Lang' }, robot: { l: 'Roboter' }, alien: { l: 'Alien' }, pumpkin: { l: 'Kürbis' }, fishbowl: { l: 'Fischglas-Helm' } };
+export const HATS = { helmet: { l: 'Helm' }, cap: { l: 'Kappe' }, crown: { l: 'Krone' }, tophat: { l: 'Zylinder' }, hair: { l: 'Haare' }, none: { l: 'Nichts' } };
+export const EARS = { none: { l: 'Keine' }, cat: { l: 'Katzenohren' }, bunny: { l: 'Hasenohren' }, bear: { l: 'Bärenohren' }, elf: { l: 'Elfenohren' }, horns: { l: 'Hörner' }, antennas: { l: 'Fühler' } };
+export const BACKS = { none: { l: 'Nichts' }, wings: { l: 'Flügel' }, cape: { l: 'Umhang' }, jetpack: { l: 'Jetpack' }, shell: { l: 'Schildkrötenpanzer' } };
+export const EYES = { big: { l: 'Groß' }, dot: { l: 'Punkte' }, happy: { l: 'Fröhlich' }, sleepy: { l: 'Müde' }, angry: { l: 'Wütend' }, cyclops: { l: 'Zyklop' }, three: { l: 'Drei Augen' }, shades: { l: 'Sonnenbrille' } };
+export const MOUTHS = { smile: { l: 'Lächeln' }, grin: { l: 'Grinsen' }, o: { l: 'Staunen' }, flat: { l: 'Cool' }, beak: { l: 'Schnabel' }, fangs: { l: 'Vampirzähne' }, mustache: { l: 'Schnurrbart' } };
 
 export const KART_COLORS = ['#e23b2e', '#ff8a00', '#ffd23a', '#2fbf4a', '#1fb5c9', '#2f6fe0', '#8a4fff', '#e04f8f', '#f2f2f2', '#24262b'];
-export const SKIN = ['#f6d5b8', '#f1c39a', '#d9a273', '#c68a5e', '#8d5a3b', '#5c3a26'];
+export const SKIN = ['#f6d5b8', '#f1c39a', '#d9a273', '#c68a5e', '#8d5a3b', '#5c3a26', '#8fd16a', '#7fc8ff', '#c9a6ff'];
 export const SUIT = ['#2f6fe0', '#e23b2e', '#2fbf4a', '#ffd23a', '#e04f8f', '#8a4fff', '#ff8a00', '#24262b', '#f2f2f2'];
 
 export const KART_DEFAULTS = [
@@ -71,7 +73,7 @@ export function normalizeDriver(d) {
   return {
     id: String(d.id || ''), name: String(d.name || 'Fahrer').slice(0, 30),
     size: pick(d.size, SIZES, 'm'), head: pick(d.head, HEADS, 'round'), hat: pick(d.hat, HATS, 'helmet'),
-    eyes: pick(d.eyes, EYES, 'big'), mouth: pick(d.mouth, MOUTHS, 'smile'),
+    eyes: pick(d.eyes, EYES, 'big'), mouth: pick(d.mouth, MOUTHS, 'smile'), ears: pick(d.ears, EARS, 'none'), back: pick(d.back, BACKS, 'none'),
     skin: isColor(d.skin) ? d.skin : '#f1c39a', suit: isColor(d.suit) ? d.suit : '#2f6fe0', hc: isColor(d.hc) ? d.hc : '#ffd23a',
   };
 }
@@ -107,5 +109,5 @@ export function randomKart(rnd = Math.random) {
 export function randomDriver(rnd = Math.random) {
   const r = o => { const k = Object.keys(o); return k[Math.floor(rnd() * k.length)]; };
   const c = a => a[Math.floor(rnd() * a.length)];
-  return { size: r(SIZES), head: r(HEADS), hat: r(HATS), eyes: r(EYES), mouth: r(MOUTHS), skin: c(SKIN), suit: c(SUIT), hc: c(KART_COLORS) };
+  return { size: r(SIZES), head: r(HEADS), hat: r(HATS), eyes: r(EYES), mouth: r(MOUTHS), ears: rnd() < .5 ? 'none' : r(EARS), back: rnd() < .5 ? 'none' : r(BACKS), skin: c(SKIN), suit: c(SUIT), hc: c(KART_COLORS) };
 }

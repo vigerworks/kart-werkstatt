@@ -195,18 +195,24 @@ function faceTexture(eyes, mouth) {
   if (eyes === 'dot') E.forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); });
   if (eyes === 'happy') E.forEach(([a, b]) => { x.beginPath(); x.arc(a, b + 6, 11, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); });
   if (eyes === 'sleepy') E.forEach(([a, b]) => { x.beginPath(); x.arc(a, b - 2, 11, Math.PI * .1, Math.PI * .9); x.stroke(); });
+  if (eyes === 'cyclops') { x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 50, 24, 0, 7); x.fill(); x.lineWidth = 5; x.stroke(); x.fillStyle = '#2f6fe0'; x.beginPath(); x.arc(66, 52, 12, 0, 7); x.fill(); x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(66, 52, 6, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(71, 46, 4, 0, 7); x.fill(); }
+  if (eyes === 'three') [[38, 56], [90, 56], [64, 30]].forEach(([a, b]) => { x.fillStyle = '#fff'; x.beginPath(); x.arc(a, b, 11, 0, 7); x.fill(); x.lineWidth = 3; x.stroke(); x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(a + 1, b + 1, 5, 0, 7); x.fill(); });
+  if (eyes === 'shades') { x.fillStyle = '#1a1a1a'; x.beginPath(); x.roundRect(22, 40, 38, 24, 8); x.fill(); x.beginPath(); x.roundRect(68, 40, 38, 24, 8); x.fill(); x.lineWidth = 5; x.beginPath(); x.moveTo(58, 48); x.lineTo(70, 48); x.stroke(); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillRect(28, 44, 10, 4); x.fillRect(74, 44, 10, 4); }
   if (eyes === 'angry') E.forEach(([a, b], i) => { x.beginPath(); x.arc(a, b + 4, 7, 0, 7); x.fill(); x.beginPath(); const d = i ? -1 : 1; x.moveTo(a - 14, b - 12 - d * 6); x.lineTo(a + 14, b - 12 + d * 6); x.stroke(); });
   x.lineWidth = 6;
   if (mouth === 'smile') { x.beginPath(); x.arc(64, 78, 18, Math.PI * .15, Math.PI * .85); x.stroke(); }
   if (mouth === 'grin') { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(42, 84); x.lineTo(86, 84); x.arc(64, 84, 22, 0, Math.PI); x.closePath(); x.fill(); x.lineWidth = 4; x.stroke(); }
   if (mouth === 'o') { x.lineWidth = 5; x.beginPath(); x.ellipse(64, 92, 8, 10, 0, 0, 7); x.stroke(); }
   if (mouth === 'flat') { x.beginPath(); x.moveTo(50, 92); x.lineTo(80, 90); x.stroke(); }
+  if (mouth === 'beak') { x.fillStyle = '#ff9a1f'; x.beginPath(); x.moveTo(44, 76); x.lineTo(84, 76); x.lineTo(64, 104); x.closePath(); x.fill(); x.lineWidth = 3; x.stroke(); x.beginPath(); x.moveTo(48, 84); x.lineTo(80, 84); x.stroke(); }
+  if (mouth === 'fangs') { x.beginPath(); x.arc(64, 76, 20, Math.PI * .15, Math.PI * .85); x.stroke(); x.fillStyle = '#fff'; for (const a of [52, 76]) { x.beginPath(); x.moveTo(a - 5, 92); x.lineTo(a + 5, 92); x.lineTo(a, 106); x.closePath(); x.fill(); x.lineWidth = 2; x.stroke(); } }
+  if (mouth === 'mustache') { x.fillStyle = '#5c3a26'; x.beginPath(); x.moveTo(64, 80); x.bezierCurveTo(52, 70, 30, 74, 26, 90); x.bezierCurveTo(36, 84, 50, 92, 64, 86); x.bezierCurveTo(78, 92, 92, 84, 102, 90); x.bezierCurveTo(98, 74, 76, 70, 64, 80); x.fill(); x.lineWidth = 4; x.beginPath(); x.moveTo(56, 98); x.lineTo(72, 98); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
 // ---------------- Fahrer ----------------
-export function buildDriver(d) {
+export function buildDriver(d, spinners = []) {
   const g = new THREE.Group();
   const suit = lam(d.suit), skin = lam(d.skin), hc = lam(d.hc);
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(.32, .38, .7, 10), suit); torso.position.y = .42; g.add(torso);
@@ -215,12 +221,33 @@ export function buildDriver(d) {
   let head, front = .32, top = .32;
   if (d.head === 'square') { head = new THREE.Mesh(new THREE.BoxGeometry(.58, .56, .58), skin); front = .295; top = .28; }
   else if (d.head === 'oval') { head = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 12), skin); head.scale.set(.95, 1.22, 1); front = .3; top = .37; }
+  else if (d.head === 'robot') { head = new THREE.Mesh(new THREE.BoxGeometry(.6, .54, .54), lam(0xaab2bc)); front = .28; top = .27;
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .1, 10), lam(0xe23b2e)); b.rotation.z = Math.PI / 2; b.position.set(s * .33, hy, 0); g.add(b); }
+    const an = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .25, 5), lam(0x24262b)); an.position.set(0, hy + .38, 0); g.add(an);
+    const ab = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4f4f })); ab.position.set(0, hy + .52, 0); g.add(ab); }
+  else if (d.head === 'alien') { head = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), skin); head.scale.set(1.05, 1.3, 1); head.position.y = .06; front = .31; top = .45; }
+  else if (d.head === 'pumpkin') { head = new THREE.Mesh(new THREE.SphereGeometry(.36, 16, 12), lam(0xff8a00)); head.scale.set(1.12, .88, 1.05); front = .36; top = .3;
+    for (let i = 0; i < 6; i++) { const r2 = new THREE.Mesh(new THREE.SphereGeometry(.36, 12, 10), lam(0xe57400)); r2.scale.set(.35, .86, 1.02); r2.rotation.y = i / 6 * Math.PI; r2.position.y = hy; g.add(r2); }
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(.04, .06, .16, 6), lam(0x2f7d32)); st.position.y = hy + .34; st.rotation.z = .3; g.add(st); }
   else head = new THREE.Mesh(new THREE.SphereGeometry(.32, 14, 12), skin);
-  head.position.y = hy; g.add(head);
+  head.position.y += hy; g.add(head);
+  const bowl = d.head === 'fishbowl';
+  if (bowl) {
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(.5, 18, 14), new THREE.MeshLambertMaterial({ color: 0xbfeaff, transparent: true, opacity: .28, depthWrite: false }));
+    gl.position.y = hy + .02; g.add(gl);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .05, 6, 18), lam(0xb8bec6)); ring.rotation.x = Math.PI / 2; ring.position.y = hy - .38; g.add(ring);
+    const fish = new THREE.Group(); fish.position.set(.22, hy + .22, .05); g.add(fish);
+    const fb = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), lam(0xff8a00)); fb.scale.set(1.5, 1, .6); fish.add(fb);
+    const ft = new THREE.Mesh(new THREE.ConeGeometry(.04, .08, 4), lam(0xff8a00)); ft.rotation.z = Math.PI / 2; ft.position.x = -.1; fish.add(ft);
+    fish.userData.swim = true; spinners.push(fish);
+  }
   const face = new THREE.Mesh(new THREE.PlaneGeometry(.48, .48), new THREE.MeshLambertMaterial({ map: faceTexture(d.eyes, d.mouth), transparent: true }));
   face.position.set(0, hy - .03, front + .012); g.add(face);
   const ty = hy + top;
-  if (d.hat === 'helmet') {
+  addEars(g, d, hy, top, front, skin, hc);
+  addBack(g, d, hc, spinners);
+  if (bowl || d.hat === 'none') { /* keine Kopfbedeckung */ }
+  else if (d.hat === 'helmet') {
     const h = new THREE.Mesh(new THREE.SphereGeometry(.4, 14, 10, 0, Math.PI * 2, 0, Math.PI * .5), hc); h.position.y = hy + .02; h.scale.set(1, top / .32, 1.02); g.add(h);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(.4, .04, 6, 20), hc); rim.rotation.x = Math.PI / 2; rim.position.y = hy + .02; g.add(rim);
   } else if (d.hat === 'cap') {
@@ -234,11 +261,55 @@ export function buildDriver(d) {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .48, 16), hc); tube.position.y = ty + .2; g.add(tube);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(.255, .255, .08, 16), lam(0x1a1a1a)); band.position.y = ty + .02; g.add(band);
   } else {
-    const h = new THREE.Mesh(new THREE.SphereGeometry(.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * .55), hc); h.position.set(0, hy + .02, -.03); h.scale.set(1, top / .32, 1); g.add(h);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * .4), hc); h.position.set(0, hy + .04, -.04); h.scale.set(1, top / .32, 1); g.add(h);
     const back = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 8), hc); back.position.set(0, hy - .05, -.16); g.add(back);
   }
   g.scale.setScalar(SIZES[d.size].scale);
   return g;
+}
+
+function addEars(g, d, hy, top, front, skin, hc) {
+  const e = d.ears; if (!e || e === 'none' || d.head === 'fishbowl') return;
+  const y = hy + top * .8;
+  for (const s of [-1, 1]) {
+    if (e === 'cat') { const c = new THREE.Mesh(new THREE.ConeGeometry(.12, .26, 4), lam(d.hc)); c.position.set(s * .2, y + .1, 0); c.rotation.z = -s * .25; g.add(c); }
+    if (e === 'bunny') { const c = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), skin); c.scale.set(1, 4, .6); c.position.set(s * .13, y + .36, -.02); c.rotation.z = -s * .15; g.add(c);
+      const i2 = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), lam(0xff9ec4)); i2.scale.set(1, 4.5, .4); i2.position.set(s * .13, y + .36, .03); i2.rotation.z = -s * .15; g.add(i2); }
+    if (e === 'bear') { const c = new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 8), lam(d.hc)); c.position.set(s * .24, y + .05, 0); g.add(c); }
+    if (e === 'elf') { const c = new THREE.Mesh(new THREE.ConeGeometry(.06, .3, 6), skin); c.rotation.z = -s * 1.25; c.position.set(s * .42, hy + .05, -.02); g.add(c); }
+    if (e === 'horns') { const c = new THREE.Mesh(new THREE.ConeGeometry(.07, .3, 8), lam(0xf2efe6)); c.position.set(s * .2, y + .14, .05); c.rotation.z = -s * .45; g.add(c); }
+    if (e === 'antennas') { const p = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .4, 4), lam(0x24262b)); p.position.set(s * .1, y + .2, 0); p.rotation.z = -s * .3; g.add(p);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 6), lam(d.hc)); b.position.set(s * .16, y + .39, 0); g.add(b); }
+  }
+}
+
+function addBack(g, d, hc, spinners) {
+  const b = d.back; if (!b || b === 'none') return;
+  if (b === 'wings') {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.bezierCurveTo(.3, .5, .8, .6, 1.0, .45); sh.bezierCurveTo(.8, .3, .7, .15, .9, .05); sh.bezierCurveTo(.6, -.05, .3, -.1, 0, 0);
+    const geo = new THREE.ShapeGeometry(sh);
+    for (const s of [-1, 1]) {
+      const piv = new THREE.Group(); piv.position.set(s * .15, .6, -.3); g.add(piv);
+      const w = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide })); w.scale.set(s * .8, .8, 1); piv.add(w);
+      piv.userData.flap = s; spinners.push(piv);
+    }
+  } else if (b === 'cape') {
+    const piv = new THREE.Group(); piv.position.set(0, .78, -.32); g.add(piv);
+    const geo = new THREE.PlaneGeometry(.7, .9, 1, 4); geo.translate(0, -.45, 0);
+    const c = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: d.hc, side: THREE.DoubleSide })); piv.add(c);
+    piv.userData.cape = true; spinners.push(piv);
+  } else if (b === 'jetpack') {
+    for (const s of [-1, 1]) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .5, 10), lam(0xb8bec6)); t.position.set(s * .14, .55, -.42); g.add(t);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(.11, .14, 10), lam(0xe23b2e)); tip.position.set(s * .14, .87, -.42); g.add(tip);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(.08, .3, 8), new THREE.MeshBasicMaterial({ color: 0xffb02e })); f.rotation.x = Math.PI; f.position.set(s * .14, .15, -.42); g.add(f);
+      f.userData.flicker = true; spinners.push(f);
+    }
+  } else if (b === 'shell') {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x3f8a30, flatShading: true }));
+    s.rotation.x = -Math.PI / 2; s.position.set(0, .5, -.3); s.scale.set(1, 1, .6); g.add(s);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.42, .04, 6, 20), lam(0xd9c27a)); rim.position.set(0, .5, -.3); g.add(rim);
+  }
 }
 
 // ---------------- Kart ----------------
@@ -259,7 +330,7 @@ export function buildKart(k, d) {
   // Lenkrad + Fahrer
   const wheel = new THREE.Mesh(new THREE.TorusGeometry(.24, .05, 6, 12), dark);
   wheel.position.set(0, B.seat[0] + .56, B.seat[1] + .7); wheel.rotation.x = -0.9; car.add(wheel);
-  if (d) { const drv = buildDriver(d); drv.position.set(0, B.seat[0], B.seat[1]); car.add(drv); }
+  if (d) { const drv = buildDriver(d, spinners); drv.position.set(0, B.seat[0], B.seat[1]); car.add(drv); }
 
   // Räder
   const tyreG = new THREE.CylinderGeometry(1, 1, 1, k.wheels === 'monster' ? 10 : 14); tyreG.rotateZ(Math.PI / 2);
@@ -286,7 +357,11 @@ export function animateKart(m, dt, speed = 0) {
   if (!m.spinners || !m.spinners.length) return;
   m.t = (m.t || 0) + dt;
   for (const s of m.spinners) {
-    if (s.userData.wobble) { s.rotation.x = -Math.sin(m.t * 9) * (.08 + Math.min(.3, Math.abs(speed) * .01)); s.rotation.z = Math.sin(m.t * 6.3) * .1; }
+    if (s.userData.flap) { s.rotation.y = -s.userData.flap * (.3 + Math.sin(m.t * 10) * .35); }
+    else if (s.userData.cape) { s.rotation.x = -(.2 + Math.min(1.1, Math.abs(speed) * .035)) - Math.sin(m.t * 12) * .05; }
+    else if (s.userData.flicker) { s.scale.y = .6 + Math.random() * .8; }
+    else if (s.userData.swim) { s.position.x = Math.cos(m.t * 1.5) * .22; s.position.z = Math.sin(m.t * 1.5) * .22 + .02; s.rotation.y = -m.t * 1.5 - Math.PI / 2; }
+    else if (s.userData.wobble) { s.rotation.x = -Math.sin(m.t * 9) * (.08 + Math.min(.3, Math.abs(speed) * .01)); s.rotation.z = Math.sin(m.t * 6.3) * .1; }
     else s.rotation.y += dt * (5 + Math.abs(speed) * .6);
   }
 }
