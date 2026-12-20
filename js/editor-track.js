@@ -21,7 +21,7 @@ const HINTS = {
   spin: ['<b>Klick auf Straße</b> – Drehkreisel setzen', 'Wirbelt jedes Kart herum', '<b>Rechtsklick</b> – entfernen'],
   hammer: ['<b>Klick auf Straße</b> – Pendelhammer setzen', 'Schwingt quer über die Straße – Treffer schleudert weg', '<b>Rechtsklick</b> – entfernen'],
   coin: ['<b>Klick auf Straße</b> – Reihe aus 4 Münzen', '<b>Klick daneben</b> – einzelne Münze', 'Jede Münze macht etwas schneller (max. 10)', '<b>Rechtsklick</b> – entfernen'],
-  terra: ['<b>Ziehen</b> – Gelände formen', 'Hügel, Senke oder Glätten und Pinselgröße unten wählen', 'Unter Wasser-Höhe entsteht ein See (blau)', 'Wer ins Wasser fällt, wird zurückgesetzt'],
+  terra: ['<b>Ziehen</b> – Gelände formen', '<b>See</b> – gräbt sofort bis unter die Wasserlinie (blau)', '<b>Senke</b> – nur eine Mulde; wird erst blau, wenn sie tief genug ist', 'Wer ins Wasser fällt, wird zurückgesetzt'],
   ramp: ['<b>Klick auf Straße</b> – Rampe setzen', 'Größe unten wählen (gilt auch für die markierte Rampe)', '<b>Ziehen</b> – verschieben', '<b>Rechtsklick</b> – entfernen', 'In der Luft <b>Shift</b> = Trick + Boost'],
   erase: ['<b>Klick auf Objekt</b> – entfernen', 'Punkte löschst du im Modus „Strecke“'],
 };
@@ -53,7 +53,7 @@ export function initEditor(callbacks) {
 
   $('ed-tools').innerHTML = [['points', 'Strecke'], ['boost', 'Boost-Feld'], ['item', 'Item-Box'], ['tree', 'Baum'], ['cone', 'Hütchen'], ['rock', 'Felsen'], ['ramp', 'Rampe'], ['tramp', 'Trampolin'], ['portal', 'Portal'], ['ice', 'Eis'], ['mud', 'Schlamm'], ['spin', 'Kreisel'], ['hammer', 'Hammer'], ['coin', 'Münzen'], ['terra', 'Gelände'], ['erase', 'Radierer']]
     .map(([m, l]) => `<button class="tool" data-m="${m}"><i class="ic ic-${m}"></i>${l}</button>`).join('')
-    + `<div class="rsz" id="ed-tb" hidden><button data-b="hill">Hügel</button><button data-b="dip">Senke</button><button data-b="flat">Glätten</button></div><div class="rsz" id="ed-tsz" hidden><button data-z="8">S</button><button data-z="14">M</button><button data-z="22">L</button><button data-clear="1">Alles zurück</button></div>`
+    + `<div class="rsz" id="ed-tb" hidden><button data-b="hill">Hügel</button><button data-b="dip">Senke</button><button data-b="flat">Glätten</button><button data-b="lake">See</button></div><div class="rsz" id="ed-tsz" hidden><button data-z="8">S</button><button data-z="14">M</button><button data-z="22">L</button><button data-clear="1">Alles zurück</button></div>`
     + `<div class="rsz" id="ed-rs" hidden>${Object.entries(RAMP).map(([k, r]) => `<button data-s="${k}">${r.l}</button>`).join('')}</div>`;
   $('ed-tools').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -334,7 +334,7 @@ function stamp(x, z) {
   if (lastStamp && Math.hypot(x - lastStamp[0], z - lastStamp[1]) < brushSize * .35) return;
   lastStamp = [x, z];
   if (track.terra.length >= 600) { msg('Maximale Anzahl Pinselstriche erreicht – „Alles zurück“ oder Rückgängig nutzen.'); return; }
-  track.terra.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, brushSize, brush === 'hill' ? 1.4 : brush === 'dip' ? -1.4 : 0, brush === 'flat' ? 1 : 0]);
+  track.terra.push([Math.round(x * 10) / 10, Math.round(z * 10) / 10, brushSize, brush === 'hill' ? 1.6 : brush === 'dip' ? -2 : 0, brush === 'flat' ? 1 : brush === 'lake' ? 2 : 0]);
   const now = performance.now();
   if (now - terraT > 120) { terraT = now; updateTerrain(); draw(); }
 }

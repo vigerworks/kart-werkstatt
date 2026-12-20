@@ -42,8 +42,11 @@ export function initGame(el) {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   // Feste Umgebung
-  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), lam(0x5aa646));
-  outer.rotation.x = -Math.PI / 2; outer.position.y = -0.05; scene.add(outer);
+  // Wiese rund um das Gelände (nur außerhalb, damit Seen im Gelände nicht verdeckt werden)
+  const outerM = lam(0x5aa646), F = 700;
+  for (const [w, d, x, z] of [[F * 2, F - HALF, 0, -(HALF + (F - HALF) / 2)], [F * 2, F - HALF, 0, HALF + (F - HALF) / 2], [F - HALF, WORLD, -(HALF + (F - HALF) / 2), 0], [F - HALF, WORLD, HALF + (F - HALF) / 2, 0]]) {
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), outerM); o.rotation.x = -Math.PI / 2; o.position.set(x, -0.05, z); scene.add(o);
+  }
   [[0, -HALF, 0], [0, HALF, 0], [-HALF, 0, 1], [HALF, 0, 1]].forEach(([x, z, rot], i) => {
     const w = new THREE.Mesh(new THREE.BoxGeometry(WORLD, 1.2, 0.8), lam(i % 2 ? 0xffffff : 0xe23b2e));
     w.position.set(x, 0.6, z); w.rotation.y = rot ? Math.PI / 2 : 0; scene.add(w);
@@ -186,7 +189,7 @@ function loadTrack(track) {
   for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) {
     const x = -HALF + (i + .5) * TS, z = -HALF + (j + .5) * TS;
     if (!isLake(TER, x, z) || roadAt(x, z)) continue;
-    const x0 = x - TS * .55, x1 = x + TS * .55, z0 = z - TS * .55, z1 = z + TS * .55;
+    const x0 = x - TS * .5, x1 = x + TS * .5, z0 = z - TS * .5, z1 = z + TS * .5;
     wpos.push(x0, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z0, x1, WATER_Y, z0, x0, WATER_Y, z1, x1, WATER_Y, z1);
   }
   if (wpos.length) {

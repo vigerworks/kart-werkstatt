@@ -48,7 +48,9 @@ export function naturalHeight(track, noise) {
       const [sx, sz, r, a, mode] = s, d2 = (x - sx) ** 2 + (z - sz) ** 2;
       if (d2 > r * r * 4) continue;
       const g = Math.exp(-d2 / (r * r));
-      if (mode === 1) h *= 1 - .7 * g; else h += a * g;
+      if (mode === 1) h *= 1 - .7 * g;
+      else if (mode === 2) h += (WATER_Y - 2.6 - h) * Math.min(1, g * 1.25); // See: auf Seegrund absenken
+      else h += a * g;
     }
     return h;
   };
