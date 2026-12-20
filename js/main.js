@@ -9,7 +9,7 @@ import { buildKart } from './models.js';
 import { loadTracks, getTrack, lastTrackId, setLastTrackId, collection } from './storage.js';
 import { WORLD, buildPath, drawTrack, trackLength, normalizeTrack } from './track.js';
 import { BUILTIN } from './builtin.js';
-import { CUPS, POINTS, TROPHY, UNLOCKS, unlockName, lockInfo, report, stats } from './progress.js';
+import { CUPS, POINTS, TROPHY, UNLOCKS, unlockName, lockInfo, report, stats, setAllFree } from './progress.js';
 import { AI_NAMES } from './ai.js';
 import {
   BODIES, WHEELS, SPOILERS, TOPS, SIZES, HEADS, HATS, EYES, MOUTHS, EARS, BACKS, KART_COLORS, SKIN, SUIT,
@@ -111,6 +111,7 @@ $('m-garage').addEventListener('click', () => { show('garage'); garage.open(); }
 $('m-char').addEventListener('click', () => { show('driver'); driverEd.open(); });
 $('m-prog').addEventListener('click', () => { renderProg(); show('prog'); });
 $('p-back').addEventListener('click', () => show('menu'));
+$('p-free').addEventListener('change', e => { setAllFree(e.target.checked); renderProg(); });
 $('s-back').addEventListener('click', () => show('menu'));
 $('s-set').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b) return;
@@ -226,9 +227,10 @@ function renderProg() {
     const b = s.cups[c.id];
     return `<div class="pc">${trophySvg(b <= 3 ? b : 0, 70)}<b>${c.l}</b><span>${b <= 3 ? TROPHY[b] : b ? 'ohne Pokal' : 'offen'}</span></div>`;
   }).join('');
+  $('p-free').checked = !!s.allFree;
   $('p-unlocks').innerHTML = UNLOCKS.map(u => {
-    const ok = u.ok(s);
-    return `<div class="pu${ok ? ' ok' : ''}"><b>${unlockName(u)}</b><span>${ok ? 'Freigeschaltet' : esc(u.when)}</span></div>`;
+    const ok = u.ok(s), free = !ok && s.allFree;
+    return `<div class="pu${ok || free ? ' ok' : ''}"><b>${unlockName(u)}</b><span>${ok ? 'Freigeschaltet' : free ? 'Frei über den Schalter – sonst: ' + esc(u.when) : esc(u.when)}</span></div>`;
   }).join('');
 }
 

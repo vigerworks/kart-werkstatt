@@ -44,9 +44,13 @@ export function stats() {
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 export function lockInfo(k, v) {
+  if (stats().allFree) return null;
   const u = UNLOCKS.find(x => x.k === k && x.v === v);
   return u && !u.ok(stats()) ? u.when : null;
 }
+
+// Schalter: alles sofort verfügbar (der echte Fortschritt bleibt erhalten)
+export function setAllFree(on) { stats().allFree = !!on; save(); }
 
 // Ereignisse melden; liefert neu freigeschaltete Teile
 export function report(ev) {
